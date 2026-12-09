@@ -1,0 +1,124 @@
+import { StoreProvider, useStore } from './state/store';
+import { useRoute } from './state/route';
+import { TournamentHeader } from './components/TournamentHeader';
+import { cx } from './components/ui';
+import { Overview } from './screens/Overview';
+import { TeamsScreen } from './screens/Teams';
+import { GroupStage } from './screens/GroupStage';
+import { KnockoutScreen } from './screens/Knockout';
+import { MatchesScreen } from './screens/Matches';
+import { MinigameScreen } from './screens/Minigame';
+import { ScheduleScreen } from './screens/Schedule';
+import { SettingsScreen } from './screens/Settings';
+import { PublicDisplay } from './screens/PublicDisplay';
+import { RefereeScreen, RefereeSelect } from './screens/Referee';
+import { ImportResultScreen } from './screens/ImportResult';
+
+const NAV = [
+  { key: '', label: 'Tổng quan' },
+  { key: 'doi', label: 'Đội & VĐV' },
+  { key: 'vong-bang', label: 'Vòng bảng' },
+  { key: 'knockout', label: 'Knock-out' },
+  { key: 'tran-dau', label: 'Quản lý trận' },
+  { key: 'mini-game', label: 'Mini-game' },
+  { key: 'lich', label: 'Lịch thi đấu' },
+  { key: 'tv', label: 'Màn hình công khai' },
+  { key: 'cai-dat', label: 'Cài đặt' },
+];
+
+function Toasts() {
+  const { toasts } = useStore();
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          className={cx(
+            'pointer-events-auto max-w-md border-l-4 px-4 py-2.5 text-sm font-medium shadow-lg',
+            t.kind === 'ok' ? 'border-lime-400 bg-navy-900 text-white' : 'border-red-500 bg-white text-red-800',
+          )}
+        >
+          {t.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Shell() {
+  const route = useRoute();
+  const [section, id] = route.path;
+
+  if (section === 'trong-tai' && id) return <RefereeScreen matchId={id} query={route.query} />;
+  if (section === 'tv') return <PublicDisplay />;
+
+  let screen;
+  switch (section ?? '') {
+    case 'doi':
+      screen = <TeamsScreen />;
+      break;
+    case 'vong-bang':
+      screen = <GroupStage />;
+      break;
+    case 'knockout':
+      screen = <KnockoutScreen />;
+      break;
+    case 'tran-dau':
+      screen = <MatchesScreen />;
+      break;
+    case 'mini-game':
+      screen = <MinigameScreen />;
+      break;
+    case 'lich':
+      screen = <ScheduleScreen />;
+      break;
+    case 'cai-dat':
+      screen = <SettingsScreen />;
+      break;
+    case 'trong-tai':
+      screen = <RefereeSelect />;
+      break;
+    case 'nhap-ket-qua':
+      screen = <ImportResultScreen code={route.query.get('c') ?? ''} />;
+      break;
+    default:
+      screen = <Overview />;
+  }
+  const active = section ?? '';
+  return (
+    <div className="min-h-screen">
+      <TournamentHeader />
+      <nav className="sticky top-0 z-40 border-b border-navy-800 bg-navy-950">
+        <div className="mx-auto flex max-w-[1400px] overflow-x-auto px-2">
+          {NAV.map((n) => (
+            <a
+              key={n.key}
+              href={`#/${n.key}`}
+              className={cx(
+                'whitespace-nowrap border-b-[3px] px-3 py-3 text-[13px] font-semibold uppercase tracking-wide transition-colors',
+                active === n.key
+                  ? 'border-lime-400 text-white'
+                  : 'border-transparent text-slate-400 hover:text-white',
+              )}
+            >
+              {n.label}
+            </a>
+          ))}
+        </div>
+      </nav>
+      <main className="mx-auto max-w-[1400px] px-3 py-6 sm:px-5">{screen}</main>
+      <footer className="mx-auto max-w-[1400px] px-5 pb-10 text-xs text-slate-500">
+        Công cụ nội bộ cho giải đấu ngày 12/12/2026. Dữ liệu được lưu trên trình duyệt của thiết bị này.
+      </footer>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <Shell />
+      <Toasts />
+    </StoreProvider>
+  );
+}

@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+
+  --color-navy-950: #050b1c;
+  --color-navy-900: #0b1530;
+  --color-navy-800: #12204a;
+  --color-navy-700: #1b2d5f;
+  --color-navy-600: #2a3f7a;
+  --color-electric-300: #8db4ff;
+  --color-electric-400: #5b93ff;
+  --color-electric-500: #2f6bff;
+  --color-electric-600: #1d53e0;
+  --color-lime-300: #dcfa7a;
+  --color-lime-400: #c6f432;
+  --color-lime-500: #a9d61b;
+  --color-gold-300: #ffe08a;
+  --color-gold-400: #ffc933;
+  --color-gold-500: #f2a900;
+  --color-court: #eef1f6;
+
+  --color-group-a: #2f6bff;
+  --color-group-a-soft: #e8efff;
+  --color-group-b: #10a35a;
+  --color-group-b-soft: #e3f6ec;
+
+  --animate-pulse-live: pulse-live 1.6s ease-in-out infinite;
+  --animate-reveal: reveal 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  --animate-spin-slow: spin 0.9s linear infinite;
+}
+
+@keyframes pulse-live {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes reveal {
+  0% { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-court text-navy-900 font-sans antialiased; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 3px solid var(--color-electric-400); outline-offset: 2px; }
+  input, select { @apply rounded-sm border border-slate-300 bg-white px-2 py-1.5 text-sm text-navy-900; }
+  input:disabled, select:disabled { @apply bg-slate-100 text-slate-500; }
+}
