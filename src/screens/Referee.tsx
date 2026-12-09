@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { refereeHash, timeOf, useTeams } from '../state/selectors';
 import { Button, MatchStatusBadge, Modal, Notice, PageTitle, Panel, ShuttleMark, cx } from '../components/ui';
@@ -15,6 +15,7 @@ import {
 } from '../logic/tournament';
 import type { Match, Side } from '../logic/types';
 import { absoluteUrl, go } from '../state/route';
+import { sendScore } from '../cloud/firebase';
 
 interface PanelTeam {
   name: string;
@@ -126,6 +127,7 @@ function ScoreBoard({
   onUndo,
   onFinalize,
   extra,
+  syncInfo,
 }: {
   view: ScoreView;
   mode: 'local' | 'remote';
@@ -134,6 +136,7 @@ function ScoreBoard({
   onUndo: () => string | null;
   onFinalize: () => string | null;
   extra?: React.ReactNode;
+  syncInfo?: React.ReactNode;
 }) {
   useWakeLock();
   const { match, a, b } = view;
@@ -190,7 +193,10 @@ function ScoreBoard({
             {match.court ? `Sân ${match.court}` : 'Chưa xếp sân'} · {view.time ?? '--:--'} · {rules.target} điểm, tối đa {rules.cap}
           </div>
         </div>
-        <MatchStatusBadge status={match.status} dark />
+        <div className="flex flex-col items-end gap-1">
+          <MatchStatusBadge status={match.status} dark />
+          {syncInfo}
+        </div>
       </header>
 
       {(golden || gamePoint) && !completed && (
@@ -343,9 +349,19 @@ function initialRemote(p: RefereePayload): Match {
 function RemoteReferee({ payload }: { payload: RefereePayload }) {
   const [match, setMatch] = useState<Match>(() => initialRemote(payload));
   const { notify } = useStore();
+  const [sent, setSent] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const seq = useRef(0);
+  const push = (m: Match) => {
+    const my = ++seq.current;
+    setSent('sending');
+    sendScore(m)
+      .then(() => my === seq.current && setSent('sent'))
+      .catch(() => my === seq.current && setSent('failed'));
+  };
   const save = (m: Match) => {
     setMatch(m);
     localStorage.setItem(remoteKey(payload), JSON.stringify(m));
+    push(m);
   };
   const exec = (r: sc.ScoreResult) => {
     if (!r.ok) return r.error;
@@ -381,13 +397,30 @@ function RemoteReferee({ payload }: { payload: RefereePayload }) {
       onRemove={(s) => exec(sc.removePoint(match, s))}
       onUndo={() => exec(sc.undoPoint(match))}
       onFinalize={() => exec(sc.finalizeMatch(match))}
+      syncInfo={
+        <button
+          type="button"
+          onClick={() => sent === 'failed' && push(match)}
+          className={cx(
+            'text-[10px] font-semibold uppercase tracking-wider',
+            sent === 'sent' && 'text-lime-400',
+            sent === 'sending' && 'text-amber-300',
+            sent === 'failed' && 'text-red-400 underline',
+            sent === 'idle' && 'text-slate-500',
+          )}
+        >
+          {sent === 'sent' ? 'Đã gửi BTC' : sent === 'sending' ? 'Đang gửi…' : sent === 'failed' ? 'Chưa gửi được · thử lại' : 'Chưa có điểm'}
+        </button>
+      }
       extra={
         code ? (
           <div className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-lime-400 bg-navy-900 px-4 pb-5 pt-4 text-center">
             <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-400">Mã kết quả gửi BTC</div>
             <div className="tabular mt-1 select-all font-display text-4xl font-extrabold tracking-wider text-lime-400">{code}</div>
             <p className="mx-auto mt-1 max-w-sm text-xs text-slate-400">
-              Gửi mã này cho BTC (Zalo, tin nhắn) hoặc đọc trực tiếp. BTC nhập mã ở mục “Quản lý trận” để cập nhật bảng xếp hạng.
+              {sent === 'sent'
+                ? 'Kết quả đã tự động gửi tới BTC. Mã này chỉ dùng dự phòng nếu BTC chưa nhận được.'
+                : 'Chưa gửi được qua mạng. Gửi mã này cho BTC (Zalo, tin nhắn); BTC nhập ở mục “Quản lý trận”.'}
             </p>
             <Button variant="lime" size="lg" className="mt-3 w-full max-w-sm" onClick={share}>
               Gửi kết quả

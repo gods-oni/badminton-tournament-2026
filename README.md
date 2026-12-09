@@ -24,6 +24,11 @@ Mỗi lần push lên `main`, GitHub Actions chạy test, build và triển khai
   - `tournament.ts` – các thao tác trên trạng thái giải, mã QR/mã kết quả
 - `src/components/`, `src/screens/` – giao diện (React + Tailwind CSS v4)
 
-## Lưu trữ & đồng bộ
+## Lưu trữ & đồng bộ (Firebase Firestore)
 
-Không có máy chủ. Dữ liệu nằm trong `localStorage` của trình duyệt trên máy chủ trì của BTC và chỉ tự đồng bộ giữa các tab/cửa sổ trên cùng trình duyệt đó (ví dụ cửa sổ TV). Trọng tài chấm trên điện thoại riêng sẽ nhận **mã kết quả** có chữ ký khi xác nhận trận; BTC nhập mã đó ở mục “Quản lý trận”.
+- `public/state` – bản công khai (không có mã truy cập trọng tài): ai cũng đọc được, dùng cho màn hình TV.
+- `private/state`, `private/tokens` – dữ liệu đầy đủ và mã truy cập từng trận: chỉ tài khoản Ban tổ chức.
+- `scores/{matchId}` – điện thoại trọng tài ghi điểm (không cần đăng nhập) nhưng luật bảo mật chỉ cho ghi khi đúng mã truy cập của trận; máy BTC kiểm tra lại bằng luật tính điểm rồi cập nhật dữ liệu chính.
+- Luật bảo mật: `firestore.rules` (thay `EMAIL_BTC@example.com` bằng email BTC rồi dán vào Firebase Console).
+- Không có mạng: BTC có thể chuyển sang chế độ ngoại tuyến (chỉ lưu trên máy), trọng tài vẫn có mã kết quả dự phòng.
+- Kiểm thử với Firebase Emulator: build với `VITE_FIREBASE_EMULATOR=1`.

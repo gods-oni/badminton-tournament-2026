@@ -13,6 +13,7 @@ import { SettingsScreen } from './screens/Settings';
 import { PublicDisplay } from './screens/PublicDisplay';
 import { RefereeScreen, RefereeSelect } from './screens/Referee';
 import { ImportResultScreen } from './screens/ImportResult';
+import { LoginGate, SyncBadge } from './components/Account';
 
 const NAV = [
   { key: '', label: 'Tổng quan' },
@@ -47,13 +48,16 @@ function Toasts() {
 
 function Shell() {
   const route = useRoute();
+  const { role, loaded } = useStore();
   const [section, id] = route.path;
 
   if (section === 'trong-tai' && id) return <RefereeScreen matchId={id} query={route.query} />;
   if (section === 'tv') return <PublicDisplay />;
 
   let screen;
-  switch (section ?? '') {
+  if (role === 'viewer') screen = <LoginGate />;
+  else if (!loaded) screen = <div className="py-20 text-center text-slate-500">Đang tải dữ liệu…</div>;
+  else switch (section ?? '') {
     case 'doi':
       screen = <TeamsScreen />;
       break;
@@ -104,11 +108,14 @@ function Shell() {
               {n.label}
             </a>
           ))}
+          <span className="ml-auto flex items-center pl-3">
+            <SyncBadge />
+          </span>
         </div>
       </nav>
       <main className="mx-auto max-w-[1400px] px-3 py-6 sm:px-5">{screen}</main>
       <footer className="mx-auto max-w-[1400px] px-5 pb-10 text-xs text-slate-500">
-        Công cụ nội bộ cho giải đấu ngày 12/12/2026. Dữ liệu được lưu trên trình duyệt của thiết bị này.
+        Công cụ nội bộ cho giải đấu ngày 12/12/2026.
       </footer>
     </div>
   );

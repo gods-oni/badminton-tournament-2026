@@ -11,6 +11,7 @@ import { runnerUpId } from '../logic/knockout';
 import { athletesOf, remainingOf } from '../logic/minigame';
 import { useMinigameStats } from './Minigame';
 import { cx } from '../components/ui';
+import { SyncBadge } from '../components/Account';
 
 type PanelKey = 'live' | 'standings' | 'bracket' | 'results' | 'mg';
 const PANELS: { key: PanelKey; label: string }[] = [
@@ -142,7 +143,7 @@ function MinigamePanel() {
 }
 
 export function PublicDisplay() {
-  const { state } = useStore();
+  const { state, loaded } = useStore();
   const route = useRoute();
   const fixed = route.query.get('p') as PanelKey | null;
   const [idx, setIdx] = useState(() => Math.max(0, PANELS.findIndex((p) => p.key === fixed)));
@@ -167,6 +168,9 @@ export function PublicDisplay() {
   }, []);
 
   const panel = PANELS[idx].key;
+  if (!loaded) {
+    return <div className="flex min-h-screen items-center justify-center bg-navy-950 text-2xl text-slate-400">Đang tải dữ liệu giải…</div>;
+  }
   return (
     <div className="flex min-h-screen flex-col bg-navy-950 text-white">
       <TournamentHeader big />
@@ -183,9 +187,12 @@ export function PublicDisplay() {
             {p.label}
           </button>
         ))}
+        <span className="ml-auto">
+          <SyncBadge />
+        </span>
         <button
           onClick={() => setAuto((a) => !a)}
-          className="ml-auto px-3 py-2 text-xs font-semibold uppercase tracking-widest text-slate-500 hover:text-white"
+          className=" px-3 py-2 text-xs font-semibold uppercase tracking-widest text-slate-500 hover:text-white"
         >
           {auto ? 'Tự chuyển: bật' : 'Tự chuyển: tắt'}
         </button>

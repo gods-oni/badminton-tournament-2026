@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useStore } from '../state/store';
 import { Button, Notice, PageTitle, Panel } from '../components/ui';
 import { updateSettings } from '../logic/tournament';
+import { SyncBadge } from '../components/Account';
+import { logout } from '../cloud/firebase';
 
 export function SettingsScreen() {
-  const { state, run, resetDemo, resetBlank } = useStore();
+  const { state, run, resetDemo, resetBlank, role, user, syncError, setLocalMode } = useStore();
   const [name, setName] = useState(state.settings.tournamentName);
   const [date, setDate] = useState(state.settings.dateLabel);
   return (
@@ -31,8 +33,8 @@ export function SettingsScreen() {
       <Panel title="Dữ liệu">
         <div className="space-y-4 p-4 text-sm">
           <p>
-            Ứng dụng đang hiển thị <strong>dữ liệu mẫu</strong> để demo. Trước ngày thi đấu, hãy bấm “Tạo giải trống” rồi nhập 12 đội và 24 VĐV
-            thật.
+            Ban đầu ứng dụng có <strong>dữ liệu mẫu</strong> để demo. Trước ngày thi đấu, hãy bấm “Tạo giải trống” rồi nhập 12 đội và 24 VĐV
+            thật. Thao tác này áp dụng cho mọi thiết bị đang đồng bộ.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" onClick={() => confirm('Xóa toàn bộ dữ liệu và tạo giải trống?') && resetBlank()}>
@@ -43,27 +45,51 @@ export function SettingsScreen() {
         </div>
       </Panel>
 
-      <Panel title="Lưu trữ & đồng bộ – cần biết">
+      <Panel title="Tài khoản & đồng bộ">
         <div className="space-y-3 p-4 text-sm leading-relaxed">
-          <Notice tone="warn">
-            Ứng dụng không có máy chủ. Dữ liệu chỉ nằm trong trình duyệt của <strong>thiết bị này</strong> (localStorage) và
-            <strong> không tự đồng bộ</strong> sang điện thoại hay máy tính khác.
-          </Notice>
+          <div className="flex flex-wrap items-center gap-3">
+            <SyncBadge dark={false} />
+            {role === 'admin' && user && (
+              <>
+                <span>
+                  Đăng nhập: <strong>{user.email}</strong>
+                </span>
+                <Button size="sm" onClick={() => logout()}>Đăng xuất</Button>
+              </>
+            )}
+            {role === 'local' && (
+              <Button size="sm" variant="primary" onClick={() => setLocalMode(false)}>
+                Chuyển sang đồng bộ cloud
+              </Button>
+            )}
+          </div>
+          {syncError && <Notice tone="error">{syncError}</Notice>}
+          {role === 'local' && (
+            <Notice tone="warn">
+              Đang ở chế độ ngoại tuyến: dữ liệu chỉ nằm trên máy này, không đồng bộ. Khi chuyển sang cloud, dữ liệu trên cloud sẽ được dùng
+              (nếu cloud còn trống, dữ liệu máy này sẽ được đưa lên).
+            </Notice>
+          )}
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
-              <strong>Máy chủ trì:</strong> dùng một laptop của BTC làm nơi lưu dữ liệu chính. Mở thêm cửa sổ “Màn hình công khai” trên chính
-              laptop này (kéo sang TV/máy chiếu) – các tab cùng trình duyệt tự cập nhật theo nhau.
+              Dữ liệu chính lưu trên Firebase Firestore. Mọi máy BTC đã đăng nhập đều thấy cùng một dữ liệu và cập nhật ngay.
             </li>
             <li>
-              <strong>Trọng tài dùng điện thoại riêng:</strong> quét QR của trận để chấm điểm. Khi xác nhận kết quả, điện thoại hiển thị
-              <em> mã kết quả</em> (vd: A01-15-11-X7K). Trọng tài gửi mã cho BTC, BTC nhập ở mục “Quản lý trận”. Điểm trực tiếp trên điện
-              thoại trọng tài sẽ không hiện lên TV cho tới khi mã được nhập.
+              <strong>Màn hình TV / khán giả</strong> (mục Màn hình công khai) không cần đăng nhập, tự cập nhật điểm trực tiếp và không thấy mã
+              truy cập của trọng tài.
             </li>
             <li>
-              <strong>Trọng tài chấm ngay trên máy chủ trì</strong> (hoặc tablet đặt cạnh BTC): điểm cập nhật trực tiếp lên bảng xếp hạng và TV.
+              <strong>Trọng tài</strong> quét QR của trận: điểm được gửi trực tiếp lên cloud và hiện ngay trên TV. QR chỉ ghi được điểm cho đúng
+              trận đó. Nếu mất mạng, điện thoại tự gửi lại khi có mạng; mã kết quả vẫn dùng được để dự phòng.
             </li>
-            <li>Không xóa dữ liệu trình duyệt / không dùng chế độ ẩn danh trên máy chủ trì trong ngày thi đấu.</li>
+            <li>Cần ít nhất một máy BTC đang mở ứng dụng (đã đăng nhập) để nhận điểm từ trọng tài và cập nhật bảng xếp hạng.</li>
+            <li>Gói Firebase miễn phí đủ cho giải này; không nên chia sẻ đường link màn hình công khai cho quá nhiều người cùng xem.</li>
           </ul>
+          {role === 'admin' && (
+            <button type="button" className="text-xs text-slate-500 underline" onClick={() => setLocalMode(true)}>
+              Chuyển sang chế độ ngoại tuyến trên máy này
+            </button>
+          )}
         </div>
       </Panel>
     </div>

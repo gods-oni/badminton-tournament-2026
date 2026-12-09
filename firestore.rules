@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Luật bảo mật Firestore cho ứng dụng giải cầu lông.
+// THAY email dưới đây bằng email tài khoản Ban tổ chức (có thể thêm nhiều email).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['EMAIL_BTC@example.com'];
+    }
+
+    // Bản công khai (không chứa mã truy cập trọng tài): ai cũng đọc được, chỉ BTC ghi
+    match /public/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Dữ liệu đầy đủ và mã truy cập từng trận: chỉ BTC
+    match /private/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Điểm do điện thoại trọng tài gửi lên. Không cần đăng nhập, nhưng chỉ ghi được
+    // khi có đúng mã truy cập của trận (lấy từ QR). Chỉ BTC đọc được.
+    match /scores/{matchId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if
+        request.resource.data.keys().hasOnly(['token', 'history', 'scoreA', 'scoreB', 'status', 'updatedAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token == get(/databases/$(database)/documents/private/tokens).data.tokens[matchId]
+        && request.resource.data.history is list
+        && request.resource.data.history.size() <= 49
+        && request.resource.data.scoreA is int && request.resource.data.scoreA >= 0 && request.resource.data.scoreA <= 25
+        && request.resource.data.scoreB is int && request.resource.data.scoreB >= 0 && request.resource.data.scoreB <= 25
+        && request.resource.data.status in ['live', 'completed']
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // Mặc định: chặn mọi thứ khác
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

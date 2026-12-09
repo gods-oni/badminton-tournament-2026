@@ -47,8 +47,8 @@ export function QrModal({ match, onClose }: { match: Match | null; onClose: () =
               <Button onClick={() => window.print()}>In</Button>
             </div>
             <p className="text-xs text-slate-500">
-              QR chỉ mở màn hình chấm điểm của riêng trận này, không có quyền quản trị. Khi chấm trên điện thoại khác, trọng tài gửi lại
-              <strong> mã kết quả</strong> để BTC nhập vào máy chủ trì.
+              QR chỉ mở màn hình chấm điểm của riêng trận này, không có quyền quản trị. Điểm từ điện thoại trọng tài được gửi trực tiếp
+              lên cloud; <strong>mã kết quả</strong> chỉ dùng dự phòng khi mất mạng.
             </p>
           </>
         )}
@@ -186,7 +186,7 @@ export function MatchesScreen() {
         <Notice tone="warn">Chưa có lịch thi đấu. Hãy tạo ở mục <a className="underline" href="#/doi">Đội &amp; VĐV</a>.</Notice>
       ) : (
         <>
-          <Panel title="Nhận kết quả từ trọng tài">
+          <Panel title="Nhập mã kết quả (dự phòng)">
             <form
               className="flex flex-wrap items-center gap-2 p-3"
               onSubmit={(e) => {
@@ -204,8 +204,8 @@ export function MatchesScreen() {
               />
               <Button variant="primary" type="submit" disabled={!code.trim()}>Ghi nhận</Button>
               <p className="w-full text-xs text-slate-500">
-                Trọng tài chấm trên điện thoại riêng sẽ nhận một mã kết quả có chữ ký khi xác nhận trận. Nhập mã đó (hoặc mở liên kết
-                trọng tài gửi) để cập nhật bảng xếp hạng trên máy này.
+                Điểm từ điện thoại trọng tài tự cập nhật khi có mạng. Chỉ khi điện thoại trọng tài mất mạng, hãy nhập mã kết quả trọng tài
+                gửi (vd qua Zalo) tại đây.
               </p>
             </form>
           </Panel>

@@ -91,6 +91,8 @@ export interface TournamentState {
   /** Thứ tự xếp hạng thủ công cho các đội hòa không tách được */
   manualOrder: Record<GroupId, string[]>;
   fixturesGenerated: boolean;
+  /** Thời điểm (ms) của bản ghi điểm từ điện thoại trọng tài đã được áp dụng, theo trận */
+  remoteApplied?: Record<string, number>;
 }
 
 export interface ScoreRules {
