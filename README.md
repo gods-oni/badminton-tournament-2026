@@ -11,7 +11,16 @@ npm test         # test logic nghiệp vụ (Vitest)
 npm run build    # bản build tĩnh trong dist/
 ```
 
-Mỗi lần push lên `main`, GitHub Actions chạy test, build và triển khai lên GitHub Pages.
+Trang chạy thật: https://badminton-tournament-202-bfcc2.web.app (Firebase Hosting).
+
+Triển khai (cần quyền trên project Firebase):
+
+```bash
+npm run build
+npx firebase-tools deploy --only hosting,firestore:rules
+```
+
+GitHub Actions chỉ chạy test và build cho mỗi lần push.
 
 ## Cấu trúc
 
