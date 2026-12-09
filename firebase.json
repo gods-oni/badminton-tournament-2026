@@ -1,6 +1,7 @@
 {
   "firestore": { "rules": "firestore.rules" },
   "hosting": {
+    "site": "trans-badminton",
     "public": "dist",
     "ignore": ["firebase.json", "**/.*"],
     "headers": [

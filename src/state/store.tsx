@@ -26,9 +26,9 @@ function loadLocal(): TournamentState {
       if (parsed && parsed.version === 1 && Array.isArray(parsed.teams)) return parsed;
     }
   } catch {
-    /* dữ liệu hỏng → dùng dữ liệu mẫu */
+    /* dữ liệu hỏng → bắt đầu giải trống */
   }
-  return demoState();
+  return emptyState();
 }
 
 function saveLocal(s: TournamentState) {

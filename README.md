@@ -11,7 +11,7 @@ npm test         # test logic nghiệp vụ (Vitest)
 npm run build    # bản build tĩnh trong dist/
 ```
 
-Trang chạy thật: https://badminton-tournament-202-bfcc2.web.app (Firebase Hosting).
+Trang chạy thật: https://trans-badminton.web.app (Firebase Hosting).
 
 Triển khai (cần quyền trên project Firebase):
 

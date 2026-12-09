@@ -33,8 +33,8 @@ export function SettingsScreen() {
       <Panel title="Dữ liệu">
         <div className="space-y-4 p-4 text-sm">
           <p>
-            Ban đầu ứng dụng có <strong>dữ liệu mẫu</strong> để demo. Trước ngày thi đấu, hãy bấm “Tạo giải trống” rồi nhập 12 đội và 24 VĐV
-            thật. Thao tác này áp dụng cho mọi thiết bị đang đồng bộ.
+            Giải mới bắt đầu trống. Có thể nạp <strong>dữ liệu mẫu</strong> để tập dượt, sau đó bấm “Tạo giải trống” để nhập 12 đội và 24 VĐV
+            thật. Các thao tác này áp dụng cho mọi thiết bị đang đồng bộ.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" onClick={() => confirm('Xóa toàn bộ dữ liệu và tạo giải trống?') && resetBlank()}>
