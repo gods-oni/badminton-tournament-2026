@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../state/store';
-import { useRoute, go } from '../state/route';
+import { useRoute, go, isManagePath } from '../state/route';
 import { TournamentHeader } from '../components/TournamentHeader';
 import { MatchCard } from '../components/MatchCard';
 import { GroupStandingsTable } from '../components/GroupStandingsTable';
@@ -196,9 +196,11 @@ export function PublicDisplay() {
         >
           {auto ? 'Tự chuyển: bật' : 'Tự chuyển: tắt'}
         </button>
-        <button onClick={() => go('/')} className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-slate-600 hover:text-white">
-          Thoát
-        </button>
+        {isManagePath() && (
+          <button onClick={() => go('/')} className="px-3 py-2 text-xs font-semibold uppercase tracking-widest text-slate-600 hover:text-white">
+            Thoát
+          </button>
+        )}
       </div>
       <main className="flex-1 p-6 xl:p-8">
         {panel === 'live' && <LivePanel />}

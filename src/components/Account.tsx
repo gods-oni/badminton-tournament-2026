@@ -121,7 +121,7 @@ export function LoginGate() {
         </div>
       </Panel>
       <div className="grid gap-2 text-sm">
-        <a href="#/tv" className="border border-slate-300 bg-white px-4 py-3 font-semibold hover:border-navy-700">
+        <a href="/" className="border border-slate-300 bg-white px-4 py-3 font-semibold hover:border-navy-700">
           Xem màn hình công khai (không cần đăng nhập) →
         </a>
         <button

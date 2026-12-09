@@ -14,7 +14,7 @@ import {
   type RefereePayload,
 } from '../logic/tournament';
 import type { Match, Side } from '../logic/types';
-import { absoluteUrl, go } from '../state/route';
+import { absoluteUrl, go, MANAGE_PATH } from '../state/route';
 import { sendScore } from '../cloud/firebase';
 
 interface PanelTeam {
@@ -369,7 +369,7 @@ function RemoteReferee({ payload }: { payload: RefereePayload }) {
     return null;
   };
   const code = match.status === 'completed' ? resultCode(match, match.scoreA, match.scoreB) : null;
-  const importUrl = code ? absoluteUrl(`/nhap-ket-qua?c=${code}`) : '';
+  const importUrl = code ? absoluteUrl(`/nhap-ket-qua?c=${code}`, MANAGE_PATH) : '';
   const share = async () => {
     if (!code) return;
     const text = `Kết quả trận ${match.code}: ${payload.a[0]} ${match.scoreA}–${match.scoreB} ${payload.b[0]}. Mã: ${code}`;

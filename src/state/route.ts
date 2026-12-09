@@ -28,8 +28,14 @@ export function go(hash: string) {
   window.location.hash = hash;
 }
 
-/** URL tuyệt đối của trang (dùng cho mã QR) */
-export function absoluteUrl(hash: string): string {
-  const { origin, pathname } = window.location;
-  return `${origin}${pathname}#${hash.startsWith('/') ? hash : `/${hash}`}`;
+/** Trang quản lý nằm ở /manage; trang gốc là màn hình công khai */
+export const MANAGE_PATH = '/manage';
+
+export function isManagePath(): boolean {
+  return /\/manage\/?$/.test(window.location.pathname);
+}
+
+/** URL tuyệt đối (dùng cho mã QR). Mặc định trỏ về trang gốc. */
+export function absoluteUrl(hash: string, path = '/'): string {
+  return `${window.location.origin}${path}#${hash.startsWith('/') ? hash : `/${hash}`}`;
 }

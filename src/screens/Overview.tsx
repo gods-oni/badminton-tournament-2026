@@ -31,7 +31,7 @@ export function Overview() {
         action={
           <>
             <Button variant="dark" onClick={() => go('/tran-dau')}>Quản lý trận</Button>
-            <Button variant="lime" onClick={() => go('/tv')}>Mở màn hình công khai</Button>
+            <Button variant="lime" onClick={() => window.open('/', '_blank')}>Mở màn hình công khai</Button>
           </>
         }
       />

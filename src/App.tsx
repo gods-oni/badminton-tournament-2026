@@ -1,5 +1,5 @@
 import { StoreProvider, useStore } from './state/store';
-import { useRoute } from './state/route';
+import { isManagePath, useRoute } from './state/route';
 import { TournamentHeader } from './components/TournamentHeader';
 import { cx } from './components/ui';
 import { Overview } from './screens/Overview';
@@ -23,7 +23,6 @@ const NAV = [
   { key: 'tran-dau', label: 'Quản lý trận' },
   { key: 'mini-game', label: 'Mini-game' },
   { key: 'lich', label: 'Lịch thi đấu' },
-  { key: 'tv', label: 'Màn hình công khai' },
   { key: 'cai-dat', label: 'Cài đặt' },
 ];
 
@@ -52,6 +51,8 @@ function Shell() {
   const [section, id] = route.path;
 
   if (section === 'trong-tai' && id) return <RefereeScreen matchId={id} query={route.query} />;
+  // Trang gốc (và mọi đường dẫn khác /manage): màn hình công khai
+  if (!isManagePath()) return <PublicDisplay />;
   if (section === 'tv') return <PublicDisplay />;
 
   let screen;
@@ -108,6 +109,14 @@ function Shell() {
               {n.label}
             </a>
           ))}
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener"
+            className="whitespace-nowrap border-b-[3px] border-transparent px-3 py-3 text-[13px] font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-white"
+          >
+            Màn hình công khai ↗
+          </a>
           <span className="ml-auto flex items-center pl-3">
             <SyncBadge />
           </span>
