@@ -1,13 +1,13 @@
 rules_version = '2';
 
 // Luật bảo mật Firestore cho ứng dụng giải cầu lông.
-// THAY email dưới đây bằng email tài khoản Ban tổ chức (có thể thêm nhiều email).
+// Email tài khoản Ban tổ chức (có thể thêm nhiều email vào danh sách).
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email in ['EMAIL_BTC@example.com'];
+        && request.auth.token.email in ['trans-admin@tech.vn'];
     }
 
     // Bản công khai (không chứa mã truy cập trọng tài): ai cũng đọc được, chỉ BTC ghi

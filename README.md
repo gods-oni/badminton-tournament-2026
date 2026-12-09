@@ -29,6 +29,6 @@ Mỗi lần push lên `main`, GitHub Actions chạy test, build và triển khai
 - `public/state` – bản công khai (không có mã truy cập trọng tài): ai cũng đọc được, dùng cho màn hình TV.
 - `private/state`, `private/tokens` – dữ liệu đầy đủ và mã truy cập từng trận: chỉ tài khoản Ban tổ chức.
 - `scores/{matchId}` – điện thoại trọng tài ghi điểm (không cần đăng nhập) nhưng luật bảo mật chỉ cho ghi khi đúng mã truy cập của trận; máy BTC kiểm tra lại bằng luật tính điểm rồi cập nhật dữ liệu chính.
-- Luật bảo mật: `firestore.rules` (thay `EMAIL_BTC@example.com` bằng email BTC rồi dán vào Firebase Console).
+- Luật bảo mật: `firestore.rules` (dán vào Firebase Console → Firestore → Rules).
 - Không có mạng: BTC có thể chuyển sang chế độ ngoại tuyến (chỉ lưu trên máy), trọng tài vẫn có mã kết quả dự phòng.
 - Kiểm thử với Firebase Emulator: build với `VITE_FIREBASE_EMULATOR=1`.
