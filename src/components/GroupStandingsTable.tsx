@@ -47,13 +47,17 @@ export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; 
             {ranks.map((r, i) => {
               const t = teams.get(r.teamId);
               const bye = r.qualification === 'bye';
+              // Chỉ khẳng định vòng đi tiếp khi bảng đã đấu xong; trước đó là dự kiến (khi đội đã có trận)
+              const final = complete && !r.unresolvedTie;
+              const projected = !final && r.played > 0;
+              const hl = final && bye;
               return (
                 <tr
                   key={r.teamId}
                   className={cx(
                     'border-t',
                     dark ? 'border-navy-700' : 'border-slate-100',
-                    bye && (dark ? 'bg-white/[0.04]' : isA ? 'bg-group-a-soft/50' : 'bg-group-b-soft/50'),
+                    hl && (dark ? 'bg-white/[0.04]' : isA ? 'bg-group-a-soft/50' : 'bg-group-b-soft/50'),
                     i === 2 && (dark ? 'border-t-navy-600' : 'border-t-slate-300'),
                   )}
                 >
@@ -61,7 +65,7 @@ export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; 
                     <span
                       className={cx(
                         'inline-flex h-6 w-6 items-center justify-center font-display text-sm font-bold',
-                        bye ? (isA ? 'bg-group-a text-white' : 'bg-group-b text-white') : dark ? 'bg-navy-700 text-slate-200' : 'bg-slate-100 text-slate-600',
+                        hl ? (isA ? 'bg-group-a text-white' : 'bg-group-b text-white') : dark ? 'bg-navy-700 text-slate-200' : 'bg-slate-100 text-slate-600',
                       )}
                     >
                       {r.rank}
@@ -84,20 +88,31 @@ export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; 
                     {r.diff > 0 ? `+${r.diff}` : r.diff}
                   </td>
                   <td className="px-2 py-2">
-                    <span
-                      className={cx(
-                        'whitespace-nowrap px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
-                        bye
-                          ? dark
-                            ? 'bg-lime-400 text-navy-950'
-                            : 'bg-navy-900 text-lime-400'
-                          : dark
-                            ? 'bg-white/10 text-slate-200'
-                            : 'bg-slate-100 text-slate-600',
-                      )}
-                    >
-                      {bye ? 'Tứ kết' : 'Play-in'}
-                    </span>
+                    {final ? (
+                      <span
+                        className={cx(
+                          'whitespace-nowrap px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                          bye
+                            ? dark
+                              ? 'bg-lime-400 text-navy-950'
+                              : 'bg-navy-900 text-lime-400'
+                            : dark
+                              ? 'bg-white/10 text-slate-200'
+                              : 'bg-slate-100 text-slate-600',
+                        )}
+                      >
+                        {bye ? 'Tứ kết' : 'Play-in'}
+                      </span>
+                    ) : projected ? (
+                      <span
+                        className={cx('whitespace-nowrap text-[11px] italic', dark ? 'text-slate-400' : 'text-slate-500')}
+                        title="Tạm tính theo thứ hạng hiện tại, chưa chính thức"
+                      >
+                        Dự kiến: {bye ? 'Tứ kết' : 'Play-in'}
+                      </span>
+                    ) : (
+                      <span className={dark ? 'text-slate-500' : 'text-slate-400'}>—</span>
+                    )}
                     {complete && r.unresolvedTie && (
                       <span className="ml-1 whitespace-nowrap bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
                         Hòa – BTC quyết

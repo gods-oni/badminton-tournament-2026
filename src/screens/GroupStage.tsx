@@ -72,7 +72,7 @@ export function GroupStage() {
         ))}
       </div>
       <div className="flex flex-wrap gap-4 text-xs text-slate-600">
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-navy-900" /> Hạng 1–2: vào thẳng tứ kết</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-navy-900" /> Hạng 1–2: vào thẳng tứ kết (chỉ chốt khi bảng đấu xong)</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-slate-200" /> Hạng 3–6: đá play-in</span>
         <span>Tr: số trận · T: thắng · B: thua · HS: hiệu số</span>
       </div>
