@@ -11,14 +11,20 @@ service cloud.firestore {
     }
 
     // Bản công khai (không chứa mã truy cập trọng tài): ai cũng đọc được, chỉ BTC ghi
+    // Phiên bản dữ liệu: chặn máy chạy bản app cũ ghi đè (khớp DATA_VERSION trong src/cloud/firebase.ts)
+    function versionOk(docId) {
+      return docId != 'state' || request.resource.data.v == 4;
+    }
+
     match /public/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin() && versionOk(docId);
     }
 
     // Dữ liệu đầy đủ và mã truy cập từng trận: chỉ BTC
     match /private/{docId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if isAdmin() && versionOk(docId);
     }
 
     // Điểm do điện thoại trọng tài gửi lên. Không cần đăng nhập, nhưng chỉ ghi được

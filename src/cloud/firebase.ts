@@ -4,8 +4,6 @@ import {
   collection,
   initializeFirestore,
   onSnapshot,
-  persistentLocalCache,
-  persistentMultipleTabManager,
   serverTimestamp,
   setDoc,
   writeBatch,
@@ -37,15 +35,8 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-let db: Firestore;
-try {
-  db = initializeFirestore(app, {
-    ignoreUndefinedProperties: true,
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-  });
-} catch {
-  db = initializeFirestore(app, { ignoreUndefinedProperties: true });
-}
+// Không dùng bộ nhớ đệm lâu dài: tránh việc máy đọc dữ liệu cũ trong cache rồi ghi đè lên cloud.
+const db: Firestore = initializeFirestore(app, { ignoreUndefinedProperties: true });
 
 export const auth = getAuth(app);
 
@@ -53,6 +44,17 @@ export const auth = getAuth(app);
 if (import.meta.env.VITE_FIREBASE_EMULATOR) {
   connectFirestoreEmulator(db, '127.0.0.1', 8085);
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+}
+
+/**
+ * Phiên bản dữ liệu. Luật Firestore chỉ nhận bản ghi đúng phiên bản này,
+ * nên máy đang chạy bản app cũ (chưa tải lại) không thể ghi đè dữ liệu.
+ * Máy thấy phiên bản mới hơn trên cloud sẽ tự tải lại trang.
+ */
+export const DATA_VERSION = 4;
+
+function checkVersion(v: unknown) {
+  if (typeof v === 'number' && v > DATA_VERSION) window.location.reload();
 }
 
 const PUBLIC_DOC = doc(db, 'public', 'state');
@@ -78,7 +80,13 @@ export function watchPrivate(
 ): Unsubscribe {
   return onSnapshot(
     PRIVATE_DOC,
-    (snap) => onData(snap.exists() ? (snap.data().state as TournamentState) : null),
+    { includeMetadataChanges: false },
+    (snap) => {
+      // Chỉ tin dữ liệu đã xác nhận từ máy chủ
+      if (snap.metadata.fromCache) return;
+      checkVersion(snap.data()?.v);
+      onData(snap.exists() ? (snap.data().state as TournamentState) : null);
+    },
     onError,
   );
 }
@@ -90,7 +98,10 @@ export function watchPublic(
 ): Unsubscribe {
   return onSnapshot(
     PUBLIC_DOC,
-    (snap) => onData(snap.exists() ? (snap.data().state as TournamentState) : null),
+    (snap) => {
+      checkVersion(snap.data()?.v);
+      onData(snap.exists() ? (snap.data().state as TournamentState) : null);
+    },
     onError,
   );
 }
@@ -100,8 +111,8 @@ let lastTokens = '';
 /** BTC: ghi dữ liệu lên cloud (dữ liệu chính + bản công khai + mã truy cập nếu đổi) */
 export async function pushState(s: TournamentState) {
   const batch = writeBatch(db);
-  batch.set(PRIVATE_DOC, { state: s, updatedAt: serverTimestamp() });
-  batch.set(PUBLIC_DOC, { state: publicState(s), updatedAt: serverTimestamp() });
+  batch.set(PRIVATE_DOC, { state: s, v: DATA_VERSION, updatedAt: serverTimestamp() });
+  batch.set(PUBLIC_DOC, { state: publicState(s), v: DATA_VERSION, updatedAt: serverTimestamp() });
   const tokens = tokenMap(s);
   const key = JSON.stringify(tokens);
   if (key !== lastTokens) batch.set(TOKENS_DOC, { tokens });
