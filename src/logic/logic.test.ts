@@ -276,10 +276,15 @@ describe('Knock-out', () => {
     expect(r.A.every((x) => x.played === 5)).toBe(true);
   });
   it('cặp play-in đúng', () => {
-    expect([byCode(s, 'P1').teamA, byCode(s, 'P1').teamB]).toEqual([A[2], A[5]]);
-    expect([byCode(s, 'P2').teamA, byCode(s, 'P2').teamB]).toEqual([A[3], A[4]]);
-    expect([byCode(s, 'P3').teamA, byCode(s, 'P3').teamB]).toEqual([B[2], B[5]]);
-    expect([byCode(s, 'P4').teamA, byCode(s, 'P4').teamB]).toEqual([B[3], B[4]]);
+    expect([byCode(s, 'P1').teamA, byCode(s, 'P1').teamB]).toEqual([A[2], B[5]]);
+    expect([byCode(s, 'P2').teamA, byCode(s, 'P2').teamB]).toEqual([A[3], B[4]]);
+    expect([byCode(s, 'P3').teamA, byCode(s, 'P3').teamB]).toEqual([B[2], A[5]]);
+    expect([byCode(s, 'P4').teamA, byCode(s, 'P4').teamB]).toEqual([B[3], A[4]]);
+    // play-in luôn chéo bảng
+    for (const c of ['P1', 'P2', 'P3', 'P4']) {
+      const g = (id: string | null) => s.teams.find((t) => t.id === id)!.group;
+      expect(g(byCode(s, c).teamA)).not.toBe(g(byCode(s, c).teamB));
+    }
   });
   it('hạt giống tứ kết đúng, đội thắng play-in đi tiếp', () => {
     let st = s;
@@ -288,6 +293,11 @@ describe('Knock-out', () => {
     expect([byCode(st, 'QF2').teamA, byCode(st, 'QF2').teamB]).toEqual([B[1], A[2]]);
     expect([byCode(st, 'QF3').teamA, byCode(st, 'QF3').teamB]).toEqual([B[0], A[3]]);
     expect([byCode(st, 'QF4').teamA, byCode(st, 'QF4').teamB]).toEqual([A[1], B[2]]);
+    // hạt giống cao của play-in thắng → mọi cặp tứ kết đều chéo bảng
+    for (const c of ['QF1', 'QF2', 'QF3', 'QF4']) {
+      const g = (id: string | null) => st.teams.find((t) => t.id === id)!.group;
+      expect(g(byCode(st, c).teamA)).not.toBe(g(byCode(st, c).teamB));
+    }
     st = must(T.setResult(st, 'QF1', 21, 10));
     st = must(T.setResult(st, 'QF2', 18, 21));
     st = must(T.setResult(st, 'QF3', 21, 19));
@@ -322,7 +332,7 @@ describe('Knock-out', () => {
     st = must(T.setResult(st, 'QF2', 21, 15));
     st = must(T.reopenMatch(st, 'P1'));
     st = must(T.setResult(st, 'P1', 10, 21));
-    expect(byCode(st, 'QF2').teamB).toBe(A[5]);
+    expect(byCode(st, 'QF2').teamB).toBe(B[5]);
     expect(byCode(st, 'QF2').status).toBe('scheduled');
     expect(byCode(st, 'QF2').scoreA).toBe(0);
   });

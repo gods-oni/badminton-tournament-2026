@@ -15,12 +15,16 @@ export interface BracketSlot {
 const seed = (group: GroupId, rank: number): Source => ({ kind: 'seed', group, rank });
 const win = (code: string): Source => ({ kind: 'winner', code });
 
-/** Sơ đồ nhánh đấu cố định của giải (11 trận, không có tranh hạng 3) */
+/**
+ * Sơ đồ nhánh đấu cố định của giải (11 trận, không có tranh hạng 3).
+ * Bắt cặp chéo bảng (BTC chốt 12/12): play-in luôn là bảng A gặp bảng B; ở tứ kết,
+ * đội hạt giống gặp đội thắng của cặp play-in có hạt giống cao hơn thuộc bảng kia.
+ */
 export const BRACKET: BracketSlot[] = [
-  { code: 'P1', stage: 'playin', a: seed('A', 3), b: seed('A', 6) },
-  { code: 'P2', stage: 'playin', a: seed('A', 4), b: seed('A', 5) },
-  { code: 'P3', stage: 'playin', a: seed('B', 3), b: seed('B', 6) },
-  { code: 'P4', stage: 'playin', a: seed('B', 4), b: seed('B', 5) },
+  { code: 'P1', stage: 'playin', a: seed('A', 3), b: seed('B', 6) },
+  { code: 'P2', stage: 'playin', a: seed('A', 4), b: seed('B', 5) },
+  { code: 'P3', stage: 'playin', a: seed('B', 3), b: seed('A', 6) },
+  { code: 'P4', stage: 'playin', a: seed('B', 4), b: seed('A', 5) },
   { code: 'QF1', stage: 'qf', a: seed('A', 1), b: win('P4') },
   { code: 'QF2', stage: 'qf', a: seed('B', 2), b: win('P1') },
   { code: 'QF3', stage: 'qf', a: seed('B', 1), b: win('P2') },

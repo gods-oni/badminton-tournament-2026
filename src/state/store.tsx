@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { User } from 'firebase/auth';
 import type { TournamentState } from '../logic/types';
 import type { OpResult } from '../logic/tournament';
-import { emptyState } from '../logic/tournament';
+import { emptyState, recompute } from '../logic/tournament';
 import { demoState } from '../logic/demo';
 import { applyRemoteScore } from '../logic/sync';
 import * as cloud from '../cloud/firebase';
@@ -164,6 +164,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               setState(cloudState);
               saveLocal(cloudState);
               setSync('synced');
+              // Áp dụng sơ đồ nhánh đấu mới nhất cho dữ liệu đã có
+              const rc = recompute(cloudState);
+              if (JSON.stringify(rc.matches) !== JSON.stringify(cloudState.matches)) commit(rc);
             }
             // Nhận điểm trực tiếp từ điện thoại trọng tài
             unsubScores = cloud.watchScores(
