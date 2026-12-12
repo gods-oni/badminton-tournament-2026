@@ -49,7 +49,7 @@ export function Panel({
   action?: ReactNode;
   children: ReactNode;
   className?: string;
-  accent?: 'a' | 'b' | 'gold' | 'navy';
+  accent?: 'a' | 'b' | 'gold' | 'navy' | { color: string };
 }) {
   return (
     <section className={cx('border border-slate-200 bg-white', className)}>
@@ -61,7 +61,9 @@ export function Panel({
             accent === 'b' && 'border-t-4 border-t-group-b',
             accent === 'gold' && 'border-t-4 border-t-gold-400',
             accent === 'navy' && 'border-t-4 border-t-navy-800',
+            typeof accent === 'object' && 'border-t-4',
           )}
+          style={typeof accent === 'object' ? { borderTopColor: accent.color } : undefined}
         >
           <h2 className="font-display text-lg font-bold uppercase tracking-wide text-navy-900">{title}</h2>
           {action}
@@ -168,13 +170,28 @@ export function CourtBadge({ court, dark }: { court: number | null; dark?: boole
   );
 }
 
+const GROUP_PALETTE: Record<string, [string, string]> = {
+  A: ['#2f6bff', '#e8efff'],
+  B: ['#10a35a', '#e3f6ec'],
+  C: ['#e0662f', '#fdeee6'],
+  D: ['#8b5cf6', '#f1ebfe'],
+  E: ['#db2777', '#fce7f1'],
+  F: ['#0891b2', '#e0f4f8'],
+  G: ['#b7791f', '#fbf1e1'],
+  H: ['#475569', '#eef1f5'],
+};
+
+/** Màu chính và màu nhạt của một bảng */
+export function groupColor(group: GroupId | null | undefined): { main: string; soft: string } {
+  const [main, soft] = GROUP_PALETTE[group ?? ''] ?? GROUP_PALETTE.H;
+  return { main, soft };
+}
+
 export function GroupTag({ group }: { group: GroupId }) {
   return (
     <span
-      className={cx(
-        'inline-flex h-5 min-w-5 items-center justify-center px-1 font-display text-xs font-bold text-white',
-        group === 'A' ? 'bg-group-a' : 'bg-group-b',
-      )}
+      className="inline-flex h-5 min-w-5 items-center justify-center px-1 font-display text-xs font-bold text-white"
+      style={{ background: groupColor(group).main }}
     >
       {group}
     </span>

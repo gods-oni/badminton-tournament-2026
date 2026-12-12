@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { slotLabels, useTeams } from '../state/selectors';
-import { Button, Notice, PageTitle, Panel, StatCard, cx } from '../components/ui';
+import { Button, Notice, PageTitle, Panel, StatCard, cx, groupColor } from '../components/ui';
 import {
   capacitySummary,
   clockLabel,
@@ -12,7 +12,8 @@ import {
   slotMinutes,
   validateSchedule,
 } from '../logic/schedule';
-import { runAutoSchedule, setSchedule, updateSettings } from '../logic/tournament';
+import { groupsOf, runAutoSchedule, setSchedule, updateSettings } from '../logic/tournament';
+import { bracketOf } from '../logic/knockout';
 import type { BreakBlock, CourtWindow, Match, Settings } from '../logic/types';
 
 function NumField({ label, value, onChange, suffix }: { label: string; value: number; onChange: (n: number) => void; suffix?: string }) {
@@ -79,7 +80,7 @@ function SettingsForm() {
           </div>
         </div>
         <div>
-          <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Khung mini-game (giữ một sân trong giờ nghỉ)</div>
+          <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Khung nghỉ / mini-game (giữ một sân trong giờ nghỉ)</div>
           <div className="space-y-2">
             {d.breaks.map((b, i) => (
               <div key={b.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -124,7 +125,7 @@ function Timeline({ issuesIds }: { issuesIds: Set<string> }) {
   const hours = Array.from({ length: Math.ceil(end / 30) + 1 }, (_, i) => i * 30);
   const short = (m: Match, side: 'A' | 'B') => {
     const id = side === 'A' ? m.teamA : m.teamB;
-    return id ? teams.get(id)?.name : slotLabels(m.code)?.[side === 'A' ? 0 : 1];
+    return id ? teams.get(id)?.name : slotLabels(m.code, state)?.[side === 'A' ? 0 : 1];
   };
   return (
     <div className="overflow-x-auto">
@@ -165,12 +166,16 @@ function Timeline({ issuesIds }: { issuesIds: Set<string> }) {
                     key={m.id}
                     className={cx(
                       'absolute inset-y-1 overflow-hidden border-l-4 px-1.5 py-0.5 text-[10px] leading-tight',
-                      m.stage === 'group' ? (m.group === 'A' ? 'border-group-a bg-group-a-soft' : 'border-group-b bg-group-b-soft') : 'border-gold-400 bg-navy-900 text-white',
+                      m.stage === 'group' ? '' : 'border-gold-400 bg-navy-900 text-white',
                       m.status === 'completed' && 'opacity-60',
                       m.status === 'live' && 'ring-2 ring-red-500',
                       issuesIds.has(m.id) && 'outline-2 outline-red-500',
                     )}
-                    style={{ left: m.start! * PX, width: matchMinutes(m, s) * PX }}
+                    style={{
+                      left: m.start! * PX,
+                      width: matchMinutes(m, s) * PX,
+                      ...(m.stage === 'group' ? { borderColor: groupColor(m.group).main, background: groupColor(m.group).soft } : {}),
+                    }}
                     title={`${m.code}: ${short(m, 'A')} vs ${short(m, 'B')}`}
                   >
                     <div className="font-display text-xs font-bold">{m.code}</div>
@@ -193,7 +198,7 @@ export function ScheduleScreen() {
   const { state, run } = useStore();
   const teams = useTeams();
   const s = state.settings;
-  const issues = useMemo(() => validateSchedule(state.matches, s), [state.matches, s]);
+  const issues = useMemo(() => validateSchedule(state.matches, s, bracketOf(state)), [state, s]);
   const cap = capacitySummary(state.matches, s);
   const issueIds = new Set(issues.filter((i) => i.severity === 'error').flatMap((i) => i.matchIds));
   const sorted = [...state.matches].sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || (a.court ?? 0) - (b.court ?? 0));
@@ -203,7 +208,7 @@ export function ScheduleScreen() {
     <div className="space-y-6">
       <PageTitle
         title="Lịch thi đấu & sân"
-        sub="4 sân trong 2 giờ đầu, sau đó 2 sân trong 2 giờ (12 giờ-sân). Lịch tự động tránh trùng sân, trùng đội và đảm bảo thời gian nghỉ."
+        sub={`${s.courtWindows.map((w) => `${w.courts} sân ${clockLabel(s.startTime, w.from)}–${clockLabel(s.startTime, w.to)}`).join(', ') || 'Chưa có khung thuê sân'}. Lịch tự động tránh trùng sân, trùng đội và đảm bảo thời gian nghỉ.`}
         action={
           <Button
             variant="primary"
@@ -227,7 +232,7 @@ export function ScheduleScreen() {
       {!cap.feasible && (
         <Notice tone="error">
           <strong>Lịch hiện tại không vừa giờ thuê sân.</strong> Với {s.groupMatchMinutes} phút/trận vòng bảng và {s.koMatchMinutes} phút/trận
-          knock-out (+{s.transitionMinutes} phút chuyển trận), 41 trận cần {cap.requiredCourtMinutes} phút-sân nhưng chỉ có{' '}
+          knock-out (+{s.transitionMinutes} phút chuyển trận), {state.matches.length} trận cần {cap.requiredCourtMinutes} phút-sân nhưng chỉ có{' '}
           {cap.availableCourtMinutes}. Các lựa chọn: rút ngắn thời lượng ước tính, thuê thêm sân/giờ, hoặc đánh một số trận knock-out
           sau giờ thuê.
         </Notice>
@@ -250,8 +255,11 @@ export function ScheduleScreen() {
         <div className="p-3">
           <Timeline issuesIds={issueIds} />
           <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-slate-600">
-            <span className="flex items-center gap-1"><span className="h-3 w-3 border-l-4 border-group-a bg-group-a-soft" /> Bảng A</span>
-            <span className="flex items-center gap-1"><span className="h-3 w-3 border-l-4 border-group-b bg-group-b-soft" /> Bảng B</span>
+            {groupsOf(state).map((g) => (
+              <span key={g} className="flex items-center gap-1">
+                <span className="h-3 w-3 border-l-4" style={{ borderColor: groupColor(g).main, background: groupColor(g).soft }} /> Bảng {g}
+              </span>
+            ))}
             <span className="flex items-center gap-1"><span className="h-3 w-3 border-l-4 border-gold-400 bg-navy-900" /> Knock-out</span>
             <span className="flex items-center gap-1"><span className="h-3 w-3 border border-gold-400 bg-gold-300/40" /> Mini-game</span>
             <span className="flex items-center gap-1"><span className="h-3 w-3 bg-[repeating-linear-gradient(135deg,#cbd5e1_0_3px,transparent_3px_6px)]" /> Sân không thuê</span>
@@ -278,7 +286,7 @@ export function ScheduleScreen() {
                   <tr key={m.id} className="border-t border-slate-100">
                     <td className="px-3 py-1.5 font-display font-bold">{m.code}</td>
                     <td className="px-2 text-xs">
-                      {m.teamA ? teams.get(m.teamA)?.name : slotLabels(m.code)?.[0]} vs {m.teamB ? teams.get(m.teamB)?.name : slotLabels(m.code)?.[1]}
+                      {m.teamA ? teams.get(m.teamA)?.name : slotLabels(m.code, state)?.[0]} vs {m.teamB ? teams.get(m.teamB)?.name : slotLabels(m.code, state)?.[1]}
                     </td>
                     <td className="px-2">
                       <input

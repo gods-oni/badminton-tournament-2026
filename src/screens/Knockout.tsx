@@ -3,27 +3,37 @@ import { Notice, PageTitle, Panel } from '../components/ui';
 import { KnockoutBracket } from '../components/KnockoutBracket';
 import { ChampionBanner } from '../components/extras';
 import { MatchCard } from '../components/MatchCard';
-import { champion, groupFinal } from '../logic/tournament';
-import { runnerUpId, STAGE_LABEL } from '../logic/knockout';
-import type { Stage } from '../logic/types';
+import { champion, groupFinal, groupsOf, runnerUp } from '../logic/tournament';
+import { bracketOf, koStagesOf, sourceLabel, STAGE_LABEL } from '../logic/knockout';
+import { rulesLabel } from '../logic/scoring';
 
 export function KnockoutScreen() {
   const { state } = useStore();
+  const f = state.settings.format;
   const champ = champion(state);
-  const runner = state.teams.find((t) => t.id === runnerUpId(state.matches));
+  const runner = runnerUp(state) ?? undefined;
   const gf = groupFinal(state);
-  const stages: Stage[] = ['playin', 'qf', 'sf', 'final'];
+  const groups = groupsOf(state);
+  const stages = koStagesOf(state.matches);
+  const bracket = bracketOf(state);
+  const firstRound = bracket.filter((b) => b.stage === bracket[0]?.stage);
+  const total = groups.length * f.qualifiersPerGroup;
+  const sub = state.fixturesGenerated
+    ? `${total} đội vào knock-out (${f.qualifiersPerGroup} đội/bảng). ${STAGE_LABEL[bracket[0]?.stage ?? 'final']}: ${firstRound
+        .map((b) => `${sourceLabel(b.a)}–${sourceLabel(b.b)}`)
+        .join(', ')}. Knock-out: ${rulesLabel(f.scoring.knockout).toLowerCase()}; chung kết: ${rulesLabel(f.scoring.final).toLowerCase()}. ${
+        bracket.some((b) => b.stage === 'third') ? 'Có trận tranh hạng 3.' : 'Không có trận tranh hạng 3.'
+      }`
+    : 'Nhánh đấu được tạo cùng lịch thi đấu theo thể thức đã chọn.';
+  const pending = groups.filter((g) => !gf[g]);
   return (
     <div className="space-y-6">
-      <PageTitle
-        title="Vòng knock-out"
-        sub="Cả 12 đội đi tiếp. Hạng 1–2 mỗi bảng vào thẳng tứ kết; hạng 3–6 đá play-in chéo bảng (A3–B6, A4–B5, B3–A6, B4–A5). Chạm 21 điểm là thắng. Không có trận tranh hạng 3."
-      />
+      <PageTitle title="Vòng knock-out" sub={sub} />
       {champ && <ChampionBanner team={champ} runnerUp={runner} />}
-      {(!gf.A || !gf.B) && (
+      {state.fixturesGenerated && pending.length > 0 && (
         <Notice>
-          Nhánh đấu tự động điền đội khi từng bảng hoàn tất và không còn hòa chưa phân định
-          {` (Bảng A: ${gf.A ? 'đã xong' : 'chưa xong'}, Bảng B: ${gf.B ? 'đã xong' : 'chưa xong'}).`}
+          Nhánh đấu tự động điền đội khi từng bảng hoàn tất và không còn hòa chưa phân định (chưa xong: {pending.map((g) => `Bảng ${g}`).join(', ')}).
+          {f.seeding === 'performance' && ' Xếp cặp theo thành tích chung nên cần tất cả các bảng xong.'}
         </Notice>
       )}
       <Panel title="Sơ đồ nhánh đấu" accent="gold">

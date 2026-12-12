@@ -3,14 +3,13 @@ import { useStore } from '../state/store';
 import { refereeHash, refereeUrl, slotLabels, timeOf, useTeams } from '../state/selectors';
 import { Button, CourtBadge, Empty, MatchStatusBadge, Modal, Notice, PageTitle, Panel, STATUS_LABEL, cx } from '../components/ui';
 import { QrImage } from '../components/extras';
-import { STAGE_LABEL } from '../logic/knockout';
-import { rulesFor } from '../logic/scoring';
+import { STAGE_ORDER, STAGE_LABEL } from '../logic/knockout';
+import { rulesFor, rulesLabel } from '../logic/scoring';
 import { parseClock, clockLabel } from '../logic/schedule';
 import { importResult, reopenMatch, setResult, setSchedule, setStatus } from '../logic/tournament';
 import type { Match, MatchStatus, Stage } from '../logic/types';
 import { go } from '../state/route';
 
-const STAGES: Stage[] = ['group', 'playin', 'qf', 'sf', 'final'];
 const STATUSES: MatchStatus[] = ['scheduled', 'ready', 'live', 'completed', 'cancelled', 'suspended'];
 
 export function QrModal({ match, onClose }: { match: Match | null; onClose: () => void }) {
@@ -30,8 +29,8 @@ export function QrModal({ match, onClose }: { match: Match | null; onClose: () =
     <Modal open onClose={onClose} title={`QR trọng tài · ${match.code}`}>
       <div className="flex flex-col items-center gap-3 text-center">
         <div className="text-sm text-slate-600">
-          {match.teamA ? teams.get(match.teamA)?.name : slotLabels(match.code)?.[0]} vs{' '}
-          {match.teamB ? teams.get(match.teamB)?.name : slotLabels(match.code)?.[1]} · {timeOf(match, state) ?? '—'} ·{' '}
+          {match.teamA ? teams.get(match.teamA)?.name : slotLabels(match.code, state)?.[0]} vs{' '}
+          {match.teamB ? teams.get(match.teamB)?.name : slotLabels(match.code, state)?.[1]} · {timeOf(match, state) ?? '—'} ·{' '}
           {match.court ? `Sân ${match.court}` : 'chưa xếp sân'}
         </div>
         {!match.teamA || !match.teamB ? (
@@ -65,7 +64,7 @@ function EditModal({ match, onClose }: { match: Match | null; onClose: () => voi
   const [court, setCourt] = useState(match?.court ? String(match.court) : '');
   const [time, setTime] = useState(match && match.start !== null ? clockLabel(state.settings.startTime, match.start) : '');
   if (!match) return null;
-  const rules = rulesFor(match.stage);
+  const rules = rulesFor(match);
   const maxCourt = Math.max(...state.settings.courtWindows.map((w) => w.courts), 1);
   const saveSchedule = () => {
     const start = time ? parseClock(state.settings.startTime, time) : null;
@@ -109,7 +108,7 @@ function EditModal({ match, onClose }: { match: Match | null; onClose: () => voi
         </section>
         <section>
           <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-            Kết quả (chạm {rules.target} điểm là thắng)
+            Kết quả ({rulesLabel(rules).toLowerCase()})
           </h4>
           {!match.teamA || !match.teamB ? (
             <Notice tone="warn">Trận chưa đủ hai đội.</Notice>
@@ -126,9 +125,9 @@ function EditModal({ match, onClose }: { match: Match | null; onClose: () => voi
                   <input type="number" min={0} max={rules.cap} className="tabular mt-1 block w-full text-center font-display text-3xl" value={b} onChange={(e) => setB(e.target.value)} />
                 </label>
               </div>
-              {match.status === 'completed' && match.stage !== 'final' && (
+              {match.status === 'completed' && match.stage !== 'final' && match.stage !== 'third' && (
                 <p className="mt-2 text-xs text-amber-700">
-                  Lưu ý: nếu đổi đội thắng, các trận knock-out phía sau đã có điểm sẽ được đặt lại.
+                  Lưu ý: nếu đổi đội thắng, các trận knock-out phía sau chưa có điểm sẽ được cập nhật đội; trận đã có điểm được giữ nguyên.
                 </p>
               )}
               <Button className="mt-3 w-full" variant="primary" onClick={saveResult}>
@@ -146,6 +145,7 @@ export function MatchesScreen() {
   const { state, run } = useStore();
   const teams = useTeams();
   const [stage, setStage] = useState<Stage | 'all'>('all');
+  const stages = STAGE_ORDER.filter((st) => state.matches.some((m) => m.stage === st));
   const [status, setStatusFilter] = useState<MatchStatus | 'all'>('all');
   const [qr, setQr] = useState<Match | null>(null);
   const [edit, setEdit] = useState<Match | null>(null);
@@ -172,7 +172,7 @@ export function MatchesScreen() {
 
   const name = (m: Match, side: 'A' | 'B') => {
     const id = side === 'A' ? m.teamA : m.teamB;
-    return id ? teams.get(id)?.name : <span className="italic text-slate-400">{slotLabels(m.code)?.[side === 'A' ? 0 : 1]}</span>;
+    return id ? teams.get(id)?.name : <span className="italic text-slate-400">{slotLabels(m.code, state)?.[side === 'A' ? 0 : 1]}</span>;
   };
 
   return (
@@ -211,7 +211,7 @@ export function MatchesScreen() {
           </Panel>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(['all', ...STAGES] as const).map((s) => (
+            {(['all', ...stages] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setStage(s)}
@@ -231,7 +231,7 @@ export function MatchesScreen() {
             </select>
           </div>
 
-          {STAGES.filter((st) => stage === 'all' || st === stage).map((st) => {
+          {stages.filter((st) => stage === 'all' || st === stage).map((st) => {
             const list = filtered.filter((m) => m.stage === st);
             if (!list.length) return null;
             return (

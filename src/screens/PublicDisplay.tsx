@@ -6,15 +6,14 @@ import { MatchCard } from '../components/MatchCard';
 import { GroupStandingsTable } from '../components/GroupStandingsTable';
 import { KnockoutBracket } from '../components/KnockoutBracket';
 import { ChampionBanner, PrizeCard, TargetMark } from '../components/extras';
-import { champion } from '../logic/tournament';
-import { runnerUpId } from '../logic/knockout';
+import { champion, groupsOf, hasKnockout, runnerUp } from '../logic/tournament';
 import { athletesOf, remainingOf } from '../logic/minigame';
 import { useMinigameStats } from './Minigame';
 import { cx } from '../components/ui';
 import { SyncBadge } from '../components/Account';
 
 type PanelKey = 'live' | 'standings' | 'bracket' | 'results' | 'mg';
-const PANELS: { key: PanelKey; label: string }[] = [
+const ALL_PANELS: { key: PanelKey; label: string }[] = [
   { key: 'live', label: 'Trực tiếp' },
   { key: 'standings', label: 'Bảng xếp hạng' },
   { key: 'bracket', label: 'Nhánh đấu' },
@@ -144,18 +143,21 @@ function MinigamePanel() {
 
 export function PublicDisplay() {
   const { state, loaded } = useStore();
+  const PANELS = ALL_PANELS.filter(
+    (p) => (p.key !== 'mg' || state.settings.format.minigameEnabled) && (p.key !== 'bracket' || hasKnockout(state)),
+  );
   const route = useRoute();
   const fixed = route.query.get('p') as PanelKey | null;
   const [idx, setIdx] = useState(() => Math.max(0, PANELS.findIndex((p) => p.key === fixed)));
   const [auto, setAuto] = useState(!fixed);
   const champ = champion(state);
-  const runner = state.teams.find((t) => t.id === runnerUpId(state.matches));
+  const runner = runnerUp(state) ?? undefined;
 
   useEffect(() => {
     if (!auto) return;
     const t = setInterval(() => setIdx((i) => (i + 1) % PANELS.length), ROTATE_MS);
     return () => clearInterval(t);
-  }, [auto]);
+  }, [auto, PANELS.length]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -165,9 +167,9 @@ export function PublicDisplay() {
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
-  }, []);
+  }, [PANELS.length]);
 
-  const panel = PANELS[idx].key;
+  const panel = PANELS[idx % PANELS.length].key;
   if (!loaded) {
     return <div className="flex min-h-screen items-center justify-center bg-navy-950 text-2xl text-slate-400">Đang tải dữ liệu giải…</div>;
   }
@@ -181,7 +183,7 @@ export function PublicDisplay() {
             onClick={() => setIdx(i)}
             className={cx(
               'border-b-4 px-4 py-2.5 font-display text-lg font-bold uppercase tracking-wider transition-colors',
-              i === idx ? 'border-lime-400 text-white' : 'border-transparent text-slate-500 hover:text-slate-200',
+              i === idx % PANELS.length ? 'border-lime-400 text-white' : 'border-transparent text-slate-500 hover:text-slate-200',
             )}
           >
             {p.label}
@@ -208,8 +210,9 @@ export function PublicDisplay() {
           <div>
             <Title>Bảng xếp hạng vòng bảng</Title>
             <div className="grid gap-6 xl:grid-cols-2 [&_table]:text-lg">
-              <GroupStandingsTable group="A" dark />
-              <GroupStandingsTable group="B" dark />
+              {groupsOf(state).map((g) => (
+                <GroupStandingsTable key={g} group={g} dark compact={groupsOf(state).length > 2} />
+              ))}
             </div>
           </div>
         )}

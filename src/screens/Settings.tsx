@@ -1,40 +1,22 @@
-import { useState } from 'react';
 import { useStore } from '../state/store';
 import { Button, Notice, PageTitle, Panel } from '../components/ui';
-import { updateSettings } from '../logic/tournament';
 import { SyncBadge } from '../components/Account';
 import { logout } from '../cloud/firebase';
 
 export function SettingsScreen() {
-  const { state, run, resetDemo, resetBlank, role, user, syncError, setLocalMode } = useStore();
-  const [name, setName] = useState(state.settings.tournamentName);
-  const [date, setDate] = useState(state.settings.dateLabel);
+  const { resetDemo, resetBlank, role, user, syncError, setLocalMode } = useStore();
   return (
     <div className="max-w-3xl space-y-6">
       <PageTitle title="Cài đặt" />
-      <Panel title="Thông tin giải">
-        <div className="grid gap-3 p-4">
-          <label className="text-xs font-semibold text-slate-600">
-            Tên giải
-            <input className="mt-1 block w-full" value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            Ngày (hiển thị)
-            <input className="mt-1 block w-full" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <div>
-            <Button variant="primary" onClick={() => run((s) => updateSettings(s, { tournamentName: name, dateLabel: date }), 'Đã lưu.')}>
-              Lưu
-            </Button>
-          </div>
-        </div>
-      </Panel>
+      <Notice>
+        Tên giải, dòng phụ, số bảng, luật điểm… nằm ở mục <a className="font-semibold underline" href="#/the-thuc">Thể thức</a>.
+      </Notice>
 
       <Panel title="Dữ liệu">
         <div className="space-y-4 p-4 text-sm">
           <p>
-            Giải mới bắt đầu trống. Có thể nạp <strong>dữ liệu mẫu</strong> để tập dượt, sau đó bấm “Tạo giải trống” để nhập 12 đội và 24 VĐV
-            thật. Các thao tác này áp dụng cho mọi thiết bị đang đồng bộ.
+            Giải mới bắt đầu trống. Có thể nạp <strong>dữ liệu mẫu</strong> để tập dượt, sau đó bấm “Tạo giải trống” để nhập đội và VĐV
+            thật (thể thức hiện tại được giữ nguyên). Các thao tác này áp dụng cho mọi thiết bị đang đồng bộ.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" onClick={() => confirm('Xóa toàn bộ dữ liệu và tạo giải trống?') && resetBlank()}>
@@ -83,7 +65,7 @@ export function SettingsScreen() {
               trận đó. Nếu mất mạng, điện thoại tự gửi lại khi có mạng; mã kết quả vẫn dùng được để dự phòng.
             </li>
             <li>Cần ít nhất một máy BTC đang mở ứng dụng (đã đăng nhập) để nhận điểm từ trọng tài và cập nhật bảng xếp hạng.</li>
-            <li>Gói Firebase miễn phí đủ cho giải này; không nên chia sẻ đường link màn hình công khai cho quá nhiều người cùng xem.</li>
+            <li>Gói Firebase miễn phí đủ cho giải cỡ vài chục đội; không nên chia sẻ đường link màn hình công khai cho quá nhiều người cùng xem.</li>
           </ul>
           {role === 'admin' && (
             <button type="button" className="text-xs text-slate-500 underline" onClick={() => setLocalMode(true)}>

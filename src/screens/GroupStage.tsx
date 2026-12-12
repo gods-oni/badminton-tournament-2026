@@ -5,7 +5,10 @@ import { Button, Notice, PageTitle, Panel } from '../components/ui';
 import { GroupStandingsTable } from '../components/GroupStandingsTable';
 import { MatchCard } from '../components/MatchCard';
 import { isGroupComplete } from '../logic/ranking';
-import { setManualOrder } from '../logic/tournament';
+import { groupsOf, setManualOrder } from '../logic/tournament';
+import { TIEBREAK_LABEL } from '../logic/ranking';
+import { rulesLabel } from '../logic/scoring';
+import { groupColor } from '../components/ui';
 import type { GroupId } from '../logic/types';
 
 function TieResolver({ group }: { group: GroupId }) {
@@ -13,7 +16,7 @@ function TieResolver({ group }: { group: GroupId }) {
   const teams = useTeams();
   const ranks = useRankings()[group];
   const tied = ranks.filter((r) => r.unresolvedTie).map((r) => r.teamId);
-  const manual = state.manualOrder[group];
+  const manual = state.manualOrder[group] ?? [];
   const [order, setOrder] = useState<string[]>(tied);
   const complete = isGroupComplete(state.matches, group);
   if (!complete || (!tied.length && !manual.length)) return null;
@@ -57,14 +60,19 @@ function TieResolver({ group }: { group: GroupId }) {
 
 export function GroupStage() {
   const { state } = useStore();
+  const f = state.settings.format;
+  const groups = groupsOf(state);
+  const rounds = (g: string) =>
+    [...new Set(state.matches.filter((m) => m.stage === 'group' && m.group === g).map((m) => m.round))].sort((x, y) => x - y);
+  const crit = f.tiebreakers.map((c) => (c === 'h2h' ? 'đối đầu (2 đội) / bảng phụ (≥3 đội)' : TIEBREAK_LABEL[c].toLowerCase()));
   return (
     <div className="space-y-6">
       <PageTitle
         title="Vòng bảng"
-        sub="Vòng tròn một lượt: 6 đội/bảng, 5 trận/đội, 15 trận/bảng. Thắng → đối đầu (2 đội) / bảng phụ (≥3 đội) → hiệu số → tổng điểm → BTC quyết định."
+        sub={`${f.legs === 2 ? 'Vòng tròn 2 lượt' : 'Vòng tròn một lượt'}, ${groups.length} bảng. ${rulesLabel(f.scoring.group)}. Xếp hạng: ${crit.join(' → ')} → BTC quyết định.`}
       />
-      <div className="grid gap-6 lg:grid-cols-2">
-        {(['A', 'B'] as const).map((g) => (
+      <div className={groups.length > 1 ? 'grid gap-6 lg:grid-cols-2' : 'grid gap-6'}>
+        {groups.map((g) => (
           <div key={g} className="space-y-3">
             <GroupStandingsTable group={g} />
             <TieResolver group={g} />
@@ -72,15 +80,15 @@ export function GroupStage() {
         ))}
       </div>
       <div className="flex flex-wrap gap-4 text-xs text-slate-600">
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-navy-900" /> Hạng 1–2: vào thẳng tứ kết (chỉ chốt khi bảng đấu xong)</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-slate-200" /> Hạng 3–6: đá play-in</span>
-        <span>Tr: số trận · T: thắng · B: thua · HS: hiệu số</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-navy-900" /> Vào thẳng vòng sau (chỉ chốt khi bảng đấu xong)</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-slate-200" /> Đánh vòng đầu knock-out (play-in)</span>
+        <span>Tr: số trận · T: thắng · B: thua · Ghi/Thủng: điểm ghi/bị ghi · HS: hiệu số</span>
       </div>
       {state.fixturesGenerated && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          {(['A', 'B'] as const).map((g) => (
-            <Panel key={g} title={`Lịch đấu bảng ${g}`} accent={g === 'A' ? 'a' : 'b'}>
-              {[1, 2, 3, 4, 5].map((r) => (
+        <div className={groups.length > 1 ? 'grid gap-6 lg:grid-cols-2' : 'grid gap-6'}>
+          {groups.map((g) => (
+            <Panel key={g} title={`Lịch đấu bảng ${g}`} accent={{ color: groupColor(g).main }}>
+              {rounds(g).map((r) => (
                 <div key={r} className="border-b border-slate-100 p-3 last:border-0">
                   <div className="mb-2 text-[11px] font-bold uppercase tracking-widest text-slate-500">Lượt {r}</div>
                   <div className="grid gap-2">

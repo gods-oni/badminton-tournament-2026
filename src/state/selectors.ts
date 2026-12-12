@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
+export { groupsOf };
 import type { Match, Team, TournamentState } from '../logic/types';
 import { clockLabel } from '../logic/schedule';
-import { encodePayload, rankings } from '../logic/tournament';
-import { BRACKET, sourceLabel } from '../logic/knockout';
+import { encodePayload, groupsOf, rankings } from '../logic/tournament';
+import { bracketOf, sourceLabel } from '../logic/knockout';
+import { rulesFor } from '../logic/scoring';
 import { absoluteUrl } from './route';
 import { useStore } from './store';
 
@@ -21,15 +23,15 @@ export function timeOf(m: Match, s: TournamentState): string | null {
 }
 
 /** Nhãn chỗ trống cho trận knock-out: "A3", "Thắng P4"... */
-export function slotLabels(code: string): [string, string] | null {
-  const slot = BRACKET.find((b) => b.code === code);
+export function slotLabels(code: string, s: TournamentState): [string, string] | null {
+  const slot = bracketOf(s).find((b) => b.code === code);
   return slot ? [sourceLabel(slot.a), sourceLabel(slot.b)] : null;
 }
 
 /** Hạt giống của đội trong knock-out (A1, B3...) */
 export function seedOf(teamId: string | null, ranks: ReturnType<typeof rankings>): string | undefined {
   if (!teamId) return undefined;
-  for (const g of ['A', 'B'] as const) {
+  for (const g of Object.keys(ranks)) {
     const i = ranks[g].findIndex((r) => r.teamId === teamId);
     if (i >= 0) return `${g}${i + 1}`;
   }
@@ -37,9 +39,9 @@ export function seedOf(teamId: string | null, ranks: ReturnType<typeof rankings>
 }
 
 export function refereeHash(m: Match, s: TournamentState): string {
-  const team = (id: string | null): [string, string, string] => {
+  const team = (id: string | null): string[] => {
     const t = s.teams.find((x) => x.id === id);
-    return t ? [t.name, t.players[0], t.players[1]] : ['Chưa xác định', '', ''];
+    return t ? [t.name, ...t.players] : ['Chưa xác định'];
   };
   const d = encodePayload({
     id: m.id,
@@ -50,6 +52,7 @@ export function refereeHash(m: Match, s: TournamentState): string {
     a: team(m.teamA),
     b: team(m.teamB),
     token: m.token,
+    rules: rulesFor(m),
   });
   return `/trong-tai/${m.id}?t=${m.token}&d=${d}`;
 }

@@ -1,26 +1,55 @@
 import type { Match, MatchStatus, ScoreRules, Side, Stage } from './types';
 
-// Luật giải (chốt ngày 12/12): đội nào chạm điểm mục tiêu trước là thắng, không cần cách 2 điểm.
-export const GROUP_RULES: ScoreRules = { target: 15, cap: 15 };
-export const KNOCKOUT_RULES: ScoreRules = { target: 21, cap: 21 };
+// Luật mặc định (giải 12/12/2026): chạm 15 (vòng bảng) / 21 (knock-out) là thắng, không cần cách 2 điểm.
+export const GROUP_RULES: ScoreRules = { target: 15, cap: 15, winBy2: false };
+export const KNOCKOUT_RULES: ScoreRules = { target: 21, cap: 21, winBy2: false };
 
-export function rulesFor(stage: Stage): ScoreRules {
-  return stage === 'group' ? GROUP_RULES : KNOCKOUT_RULES;
+/** Luật của một trận: theo cấu hình đã gắn vào trận, nếu không có thì theo vòng */
+export function rulesFor(m: Pick<Match, 'stage' | 'rules'> | Stage): ScoreRules {
+  if (typeof m === 'string') return m === 'group' ? GROUP_RULES : KNOCKOUT_RULES;
+  return m.rules ?? (m.stage === 'group' ? GROUP_RULES : KNOCKOUT_RULES);
 }
 
-/** Tỉ số kết thúc hợp lệ: đội thắng chạm đúng `target`, đội thua dưới `target` (vd 15–14, 21–20). */
+function deuce(r: ScoreRules): boolean {
+  return !!r.winBy2 && r.cap > r.target;
+}
+
+/** Mô tả ngắn của luật, vd "Chạm 21, cách 2, tối đa 30" */
+export function rulesLabel(r: ScoreRules): string {
+  return deuce(r) ? `Chạm ${r.target}, cách 2 điểm, tối đa ${r.cap}` : `Chạm ${r.target} là thắng`;
+}
+
+/**
+ * Tỉ số kết thúc hợp lệ.
+ * - Không cần cách 2: đội thắng chạm đúng `target`, đội thua dưới `target`.
+ * - Cần cách 2: đạt `target` khi hơn ≥2; quá `target` phải hơn đúng 2; đến `cap` là thắng.
+ */
 export function isValidFinalScore(a: number, b: number, rules: ScoreRules): boolean {
   if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return false;
   const w = Math.max(a, b);
   const l = Math.min(a, b);
-  return w === rules.target && l < rules.target;
+  if (!deuce(rules)) return w === rules.target && l < rules.target;
+  if (w < rules.target || w > rules.cap) return false;
+  if (w === rules.target) return l <= w - 2;
+  if (w === rules.cap) return l === w - 1 || l === w - 2;
+  return l === w - 2;
 }
 
 /** Tỉ số có thể xuất hiện trong lúc đang đánh (chưa kết thúc) */
 export function isReachableInProgress(a: number, b: number, rules: ScoreRules): boolean {
   if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return false;
   if (isValidFinalScore(a, b, rules)) return false;
-  return Math.max(a, b) < rules.target;
+  const w = Math.max(a, b);
+  const l = Math.min(a, b);
+  if (!deuce(rules)) return w < rules.target;
+  if (w < rules.target) return true;
+  return w < rules.cap && w - l <= 1;
+}
+
+/** Hai đội cùng ở điểm mà điểm tiếp theo quyết định trận */
+export function isGoldenPoint(a: number, b: number, rules: ScoreRules): boolean {
+  const g = deuce(rules) ? rules.cap - 1 : rules.target - 1;
+  return a === g && b === g;
 }
 
 export function isGameOver(a: number, b: number, rules: ScoreRules): boolean {
@@ -47,7 +76,7 @@ export function canScore(match: Match): string | null {
 export function addPoint(match: Match, side: Side): ScoreResult {
   const blocked = canScore(match);
   if (blocked) return { ok: false, error: blocked };
-  const rules = rulesFor(match.stage);
+  const rules = rulesFor(match);
   if (isGameOver(match.scoreA, match.scoreB, rules)) {
     return { ok: false, error: 'Đã có đội thắng. Hãy xác nhận kết quả hoặc hoàn tác.' };
   }
@@ -97,7 +126,7 @@ export function removePoint(match: Match, side: Side): ScoreResult {
 /** Xác nhận kết quả – chỉ khi tỉ số hợp lệ */
 export function finalizeMatch(match: Match): ScoreResult {
   if (match.status === 'completed') return { ok: false, error: 'Trận đã được xác nhận.' };
-  const rules = rulesFor(match.stage);
+  const rules = rulesFor(match);
   const w = winnerOf(match.scoreA, match.scoreB, rules);
   if (!w) return { ok: false, error: 'Tỉ số chưa hợp lệ để kết thúc trận.' };
   return { ok: true, match: { ...match, status: 'completed', winner: w } };
@@ -106,12 +135,12 @@ export function finalizeMatch(match: Match): ScoreResult {
 /** Ban tổ chức nhập/sửa trực tiếp kết quả */
 export function setResult(match: Match, a: number, b: number): ScoreResult {
   if (!match.teamA || !match.teamB) return { ok: false, error: 'Trận chưa xác định đủ hai đội.' };
-  const rules = rulesFor(match.stage);
+  const rules = rulesFor(match);
   const w = winnerOf(a, b, rules);
   if (!w) {
     return {
       ok: false,
-      error: `Tỉ số ${a}–${b} không hợp lệ (đội thắng phải chạm đúng ${rules.target} điểm).`,
+      error: `Tỉ số ${a}–${b} không hợp lệ (${rulesLabel(rules)}).`,
     };
   }
   return {

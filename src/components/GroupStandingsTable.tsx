@@ -2,21 +2,21 @@ import type { GroupId } from '../logic/types';
 import { useTeams, useRankings } from '../state/selectors';
 import { useStore } from '../state/store';
 import { isGroupComplete } from '../logic/ranking';
-import { cx } from './ui';
+import { cx, groupColor } from './ui';
 
 export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; dark?: boolean; compact?: boolean }) {
   const { state } = useStore();
   const teams = useTeams();
   const ranks = useRankings()[group];
   const complete = isGroupComplete(state.matches, group);
-  const isA = group === 'A';
+  const col = groupColor(group);
   return (
     <div className={cx('overflow-hidden border', dark ? 'border-navy-700 bg-navy-900 text-white' : 'border-slate-200 bg-white')}>
       <div
         className={cx(
           'flex items-center justify-between px-4 py-2.5 text-white',
-          isA ? 'bg-group-a' : 'bg-group-b',
         )}
+        style={{ background: col.main }}
       >
         <h3 className="font-display text-xl font-bold uppercase tracking-wider">Bảng {group}</h3>
         <span className="text-[11px] font-semibold uppercase tracking-widest opacity-90">
@@ -29,8 +29,9 @@ export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; 
             <tr
               className={cx(
                 'text-[11px] uppercase tracking-wider',
-                dark ? 'bg-navy-800 text-slate-300' : isA ? 'bg-group-a-soft text-navy-700' : 'bg-group-b-soft text-navy-700',
+                dark ? 'bg-navy-800 text-slate-300' : 'text-navy-700',
               )}
+              style={dark ? undefined : { background: col.soft }}
             >
               <th className="w-10 px-2 py-2 text-center">#</th>
               <th className="px-2 py-2 text-left">Đội</th>
@@ -47,6 +48,9 @@ export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; 
             {ranks.map((r, i) => {
               const t = teams.get(r.teamId);
               const bye = r.qualification === 'bye';
+              const out = r.qualification === 'out';
+              const entry = r.entryLabel ?? (out ? 'Bị loại' : bye ? 'Đi tiếp' : 'Play-in');
+              const prevQ = i > 0 ? ranks[i - 1].qualification : r.qualification;
               // Chỉ khẳng định vòng đi tiếp khi bảng đã đấu xong; trước đó là dự kiến (khi đội đã có trận)
               const final = complete && !r.unresolvedTie;
               const projected = !final && r.played > 0;
@@ -57,16 +61,18 @@ export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; 
                   className={cx(
                     'border-t',
                     dark ? 'border-navy-700' : 'border-slate-100',
-                    hl && (dark ? 'bg-white/[0.04]' : isA ? 'bg-group-a-soft/50' : 'bg-group-b-soft/50'),
-                    i === 2 && (dark ? 'border-t-navy-600' : 'border-t-slate-300'),
+                    hl && dark && 'bg-white/[0.04]',
+                    i > 0 && prevQ !== r.qualification && (dark ? 'border-t-navy-600' : 'border-t-slate-300'),
                   )}
+                  style={hl && !dark ? { background: `${col.soft}80` } : undefined}
                 >
                   <td className="px-2 py-2 text-center">
                     <span
                       className={cx(
                         'inline-flex h-6 w-6 items-center justify-center font-display text-sm font-bold',
-                        hl ? (isA ? 'bg-group-a text-white' : 'bg-group-b text-white') : dark ? 'bg-navy-700 text-slate-200' : 'bg-slate-100 text-slate-600',
+                        hl ? 'text-white' : dark ? 'bg-navy-700 text-slate-200' : 'bg-slate-100 text-slate-600',
                       )}
+                      style={hl ? { background: col.main } : undefined}
                     >
                       {r.rank}
                     </span>
@@ -92,23 +98,27 @@ export function GroupStandingsTable({ group, dark, compact }: { group: GroupId; 
                       <span
                         className={cx(
                           'whitespace-nowrap px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
-                          bye
+                          out
                             ? dark
-                              ? 'bg-lime-400 text-navy-950'
-                              : 'bg-navy-900 text-lime-400'
-                            : dark
-                              ? 'bg-white/10 text-slate-200'
-                              : 'bg-slate-100 text-slate-600',
+                              ? 'text-slate-500'
+                              : 'text-slate-400'
+                            : bye
+                              ? dark
+                                ? 'bg-lime-400 text-navy-950'
+                                : 'bg-navy-900 text-lime-400'
+                              : dark
+                                ? 'bg-white/10 text-slate-200'
+                                : 'bg-slate-100 text-slate-600',
                         )}
                       >
-                        {bye ? 'Tứ kết' : 'Play-in'}
+                        {entry}
                       </span>
                     ) : projected ? (
                       <span
                         className={cx('whitespace-nowrap text-[11px] italic', dark ? 'text-slate-400' : 'text-slate-500')}
                         title="Tạm tính theo thứ hạng hiện tại, chưa chính thức"
                       >
-                        Dự kiến: {bye ? 'Tứ kết' : 'Play-in'}
+                        Dự kiến: {entry}
                       </span>
                     ) : (
                       <span className={dark ? 'text-slate-500' : 'text-slate-400'}>—</span>

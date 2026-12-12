@@ -3,12 +3,11 @@ import { Button, Empty, Notice, PageTitle, Panel, StatCard } from '../components
 import { MatchCard } from '../components/MatchCard';
 import { GroupStandingsTable } from '../components/GroupStandingsTable';
 import { ChampionBanner } from '../components/extras';
-import { champion } from '../logic/tournament';
+import { champion, groupsOf, runnerUp } from '../logic/tournament';
 import { capacitySummary } from '../logic/schedule';
-import { runnerUpId, STAGE_LABEL } from '../logic/knockout';
+import { koStagesOf, STAGE_LABEL } from '../logic/knockout';
 import { go } from '../state/route';
 import { clockLabel } from '../logic/schedule';
-import type { Stage } from '../logic/types';
 
 export function Overview() {
   const { state } = useStore();
@@ -19,9 +18,11 @@ export function Overview() {
     .filter((m) => m.status === 'scheduled' || m.status === 'ready')
     .sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || a.order - b.order);
   const champ = champion(state);
-  const runner = state.teams.find((t) => t.id === runnerUpId(ms));
+  const runner = runnerUp(state) ?? undefined;
   const cap = capacitySummary(ms, state.settings);
-  const koStages: Stage[] = ['playin', 'qf', 'sf', 'final'];
+  const koStages = koStagesOf(ms);
+  const groups = groupsOf(state);
+  const athletes = state.teams.reduce((n, t) => n + t.players.length, 0);
 
   return (
     <div className="space-y-6">
@@ -40,17 +41,17 @@ export function Overview() {
 
       {!state.fixturesGenerated && (
         <Notice tone="warn">
-          Chưa tạo lịch thi đấu. Vào <a className="font-semibold underline" href="#/doi">Đội &amp; VĐV</a> để nhập đủ 12 đội, 24 VĐV
+          Chưa tạo lịch thi đấu. Vào <a className="font-semibold underline" href="#/doi">Đội &amp; VĐV</a> để nhập đội, VĐV và chia bảng (thể thức chỉnh ở mục <a className="font-semibold underline" href="#/the-thuc">Thể thức</a>)
           rồi bấm “Tạo lịch thi đấu”.
         </Notice>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
         <StatCard label="Tổng số đội" value={state.teams.length} tone="navy" />
-        <StatCard label="Vận động viên" value={state.teams.length * 2} tone="navy" />
-        <StatCard label="Trận vòng bảng" value={ms.filter((m) => m.stage === 'group').length || 30} />
-        <StatCard label="Trận knock-out" value={ms.filter((m) => m.stage !== 'group').length || 11} />
-        <StatCard label="Đã kết thúc" value={completed.length} hint={`trên ${ms.length || 41} trận`} />
+        <StatCard label="Vận động viên" value={athletes} tone="navy" />
+        <StatCard label="Trận vòng bảng" value={ms.filter((m) => m.stage === 'group').length} />
+        <StatCard label="Trận knock-out" value={ms.filter((m) => m.stage !== 'group').length} />
+        <StatCard label="Đã kết thúc" value={completed.length} hint={`trên ${ms.length} trận`} />
         <StatCard label="Đang diễn ra" value={live.length} tone="live" />
         <StatCard label="Sắp diễn ra" value={upcoming.length} />
       </div>
@@ -91,13 +92,14 @@ export function Overview() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <GroupStandingsTable group="A" compact />
-        <GroupStandingsTable group="B" compact />
+        {groups.map((g) => (
+          <GroupStandingsTable key={g} group={g} compact />
+        ))}
       </div>
 
       <Panel title="Tiến độ knock-out" action={<a href="#/knockout" className="text-xs font-semibold text-electric-600">Xem nhánh đấu</a>}>
-        <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-5">
-          <Progress label="Vòng bảng" done={ms.filter((m) => m.stage === 'group' && m.status === 'completed').length} total={30} />
+        <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-3 lg:grid-cols-6">
+          <Progress label="Vòng bảng" done={ms.filter((m) => m.stage === 'group' && m.status === 'completed').length} total={ms.filter((m) => m.stage === 'group').length} />
           {koStages.map((st) => {
             const list = ms.filter((m) => m.stage === st);
             return (
@@ -105,7 +107,7 @@ export function Overview() {
                 key={st}
                 label={STAGE_LABEL[st]}
                 done={list.filter((m) => m.status === 'completed').length}
-                total={list.length || { playin: 4, qf: 4, sf: 2, final: 1, group: 30 }[st]}
+                total={list.length}
               />
             );
           })}

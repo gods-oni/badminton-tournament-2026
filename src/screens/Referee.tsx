@@ -19,7 +19,7 @@ import { sendScore } from '../cloud/firebase';
 
 interface PanelTeam {
   name: string;
-  players: [string, string];
+  players: string[];
 }
 
 interface ScoreView {
@@ -140,7 +140,7 @@ function ScoreBoard({
 }) {
   useWakeLock();
   const { match, a, b } = view;
-  const rules = sc.rulesFor(match.stage);
+  const rules = sc.rulesFor(match);
   const over = sc.isGameOver(match.scoreA, match.scoreB, rules);
   const completed = match.status === 'completed';
   const blocked = sc.canScore(match);
@@ -163,7 +163,7 @@ function ScoreBoard({
     if (!e) (navigator as Navigator & { vibrate?: (n: number) => void }).vibrate?.(15);
   };
   const w = sc.winnerOf(match.scoreA, match.scoreB, rules);
-  const golden = !over && match.scoreA === rules.target - 1 && match.scoreB === rules.target - 1;
+  const golden = !over && sc.isGoldenPoint(match.scoreA, match.scoreB, rules);
   const gamePoint =
     !over &&
     !golden &&
@@ -190,7 +190,7 @@ function ScoreBoard({
             </span>
           </div>
           <div className="tabular text-[11px] uppercase tracking-wider text-slate-400">
-            {match.court ? `Sân ${match.court}` : 'Chưa xếp sân'} · {view.time ?? '--:--'} · chạm {rules.target} là thắng
+            {match.court ? `Sân ${match.court}` : 'Chưa xếp sân'} · {view.time ?? '--:--'} · {sc.rulesLabel(rules).toLowerCase()}
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -296,7 +296,7 @@ function LocalReferee({ match }: { match: Match }) {
   const teams = useTeams();
   const t = (id: string | null): PanelTeam => {
     const x = id ? teams.get(id) : undefined;
-    return x ? { name: x.name, players: x.players } : { name: 'Chưa xác định', players: ['', ''] };
+    return x ? { name: x.name, players: x.players } : { name: 'Chưa xác định', players: [] };
   };
   const exec = (op: Parameters<typeof run>[0]) => {
     const r = run(op);
@@ -330,7 +330,8 @@ function initialRemote(p: RefereePayload): Match {
     id: p.id,
     code: p.code,
     stage: p.stage,
-    group: /^[AB]\d/.test(p.code) ? (p.code[0] as 'A' | 'B') : null,
+    group: p.stage === 'group' ? p.code[0] : null,
+    rules: p.rules,
     round: 0,
     order: 0,
     teamA: 'A',
@@ -389,8 +390,8 @@ function RemoteReferee({ payload }: { payload: RefereePayload }) {
       mode="remote"
       view={{
         match,
-        a: { name: payload.a[0], players: [payload.a[1], payload.a[2]] },
-        b: { name: payload.b[0], players: [payload.b[1], payload.b[2]] },
+        a: { name: payload.a[0], players: payload.a.slice(1) },
+        b: { name: payload.b[0], players: payload.b.slice(1) },
         time: payload.time,
       }}
       onAdd={(s) => exec(sc.addPoint(match, s))}

@@ -20,6 +20,7 @@ import {
   type User,
 } from 'firebase/auth';
 import type { Match, TournamentState } from '../logic/types';
+import { normalizeState } from '../logic/tournament';
 import { publicState, tokenMap, type RemoteScore } from '../logic/sync';
 
 // Cấu hình web của Firebase là thông tin công khai (không phải bí mật).
@@ -51,7 +52,7 @@ if (import.meta.env.VITE_FIREBASE_EMULATOR) {
  * nên máy đang chạy bản app cũ (chưa tải lại) không thể ghi đè dữ liệu.
  * Máy thấy phiên bản mới hơn trên cloud sẽ tự tải lại trang.
  */
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 
 function checkVersion(v: unknown) {
   if (typeof v === 'number' && v > DATA_VERSION) window.location.reload();
@@ -85,7 +86,7 @@ export function watchPrivate(
       // Chỉ tin dữ liệu đã xác nhận từ máy chủ
       if (snap.metadata.fromCache) return;
       checkVersion(snap.data()?.v);
-      onData(snap.exists() ? (snap.data().state as TournamentState) : null);
+      onData(snap.exists() ? normalizeState(snap.data().state as TournamentState) : null);
     },
     onError,
   );
@@ -100,7 +101,7 @@ export function watchPublic(
     PUBLIC_DOC,
     (snap) => {
       checkVersion(snap.data()?.v);
-      onData(snap.exists() ? (snap.data().state as TournamentState) : null);
+      onData(snap.exists() ? normalizeState(snap.data().state as TournamentState) : null);
     },
     onError,
   );

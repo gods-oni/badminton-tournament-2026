@@ -1,4 +1,4 @@
-import type { GroupId, Match } from './types';
+import type { GroupId, Match, TiebreakCriterion } from './types';
 
 export interface TeamStats {
   teamId: string;
@@ -16,7 +16,10 @@ export interface RankedTeam extends TeamStats {
   tiebreak: string | null;
   /** Còn hòa, chưa phân định được – cần BTC quyết định */
   unresolvedTie: boolean;
-  qualification: 'bye' | 'playin';
+  /** bye: vào thẳng vòng sau play-in; playin: đánh vòng đầu knock-out; out: bị loại */
+  qualification: 'bye' | 'playin' | 'out';
+  /** Tên vòng đội bắt đầu ở knock-out (vd "Tứ kết"), null nếu bị loại */
+  entryLabel?: string | null;
 }
 
 function emptyStats(teamId: string): TeamStats {
@@ -64,6 +67,16 @@ interface Bucket {
   reason: string | null;
 }
 
+export const DEFAULT_TIEBREAKERS: TiebreakCriterion[] = ['wins', 'h2h', 'diff', 'pointsFor'];
+
+export const TIEBREAK_LABEL: Record<TiebreakCriterion, string> = {
+  wins: 'Số trận thắng',
+  h2h: 'Đối đầu',
+  diff: 'Hiệu số',
+  pointsFor: 'Tổng điểm',
+  pointsAgainst: 'Ít điểm thua',
+};
+
 /** Tách một nhóm đội đang hòa theo một tiêu chí số (giảm dần) */
 function splitBy(ids: string[], key: (id: string) => number): string[][] {
   const sorted = [...ids].sort((x, y) => key(y) - key(x));
@@ -76,67 +89,61 @@ function splitBy(ids: string[], key: (id: string) => number): string[][] {
   return out;
 }
 
-/**
- * Phân định các đội bằng số trận thắng:
- * 2 đội: đối đầu; ≥3 đội: bảng phụ (mini-table) giữa các đội hòa;
- * sau đó hiệu số, tổng điểm ghi được; cuối cùng thứ tự thủ công.
- */
-function resolveTie(
-  ids: string[],
-  matches: Match[],
-  all: Map<string, TeamStats>,
-  manual: string[],
-  unresolved: Set<string>,
-): Bucket[] {
-  if (ids.length === 1) return [{ ids, reason: null }];
+interface Ctx {
+  matches: Match[];
+  all: Map<string, TeamStats>;
+  manual: string[];
+  unresolved: Set<string>;
+  criteria: TiebreakCriterion[];
+}
 
-  if (ids.length === 2) {
-    const [x, y] = ids;
-    let xw = 0;
-    let yw = 0;
-    for (const m of completedBetween(matches, new Set(ids))) {
-      const winnerId = m.winner === 'A' ? m.teamA : m.teamB;
-      if (winnerId === x) xw++;
-      else if (winnerId === y) yw++;
-    }
-    if (xw !== yw) {
-      return xw > yw
-        ? [{ ids: [x], reason: 'Đối đầu' }, { ids: [y], reason: null }]
-        : [{ ids: [y], reason: 'Đối đầu' }, { ids: [x], reason: null }];
-    }
-  } else {
-    const mini = computeStats(ids, matches);
-    const parts = splitBy(ids, (id) => mini.get(id)!.wins);
+/** Chia nhóm theo một tiêu chí; trả về các phần và nhãn lý do */
+function applyCriterion(c: TiebreakCriterion, ids: string[], ctx: Ctx): { parts: string[][]; label: string } {
+  if (c === 'h2h') {
+    // 2 đội: đối đầu trực tiếp; ≥3 đội: bảng phụ (số trận thắng giữa các đội hòa)
+    const mini = computeStats(ids, ctx.matches);
+    return {
+      parts: splitBy(ids, (id) => mini.get(id)!.wins),
+      label: ids.length === 2 ? 'Đối đầu' : 'Bảng phụ',
+    };
+  }
+  const key: Record<Exclude<TiebreakCriterion, 'h2h'>, (id: string) => number> = {
+    wins: (id) => ctx.all.get(id)!.wins,
+    diff: (id) => ctx.all.get(id)!.diff,
+    pointsFor: (id) => ctx.all.get(id)!.pointsFor,
+    pointsAgainst: (id) => -ctx.all.get(id)!.pointsAgainst,
+  };
+  return { parts: splitBy(ids, key[c]), label: TIEBREAK_LABEL[c] };
+}
+
+/**
+ * Áp dụng lần lượt các tiêu chí phân định. Khi một tiêu chí tách được nhóm,
+ * nhóm con còn hòa được xét tiếp (sau đối đầu thì xét lại từ đầu giữa các đội đó).
+ * Không tách được bằng tiêu chí nào ⇒ thứ tự thủ công của BTC.
+ */
+function resolve(ids: string[], from: number, ctx: Ctx): Bucket[] {
+  if (ids.length === 1) return [{ ids, reason: null }];
+  for (let i = from; i < ctx.criteria.length; i++) {
+    const { parts, label } = applyCriterion(ctx.criteria[i], ids, ctx);
     if (parts.length > 1) {
       const out: Bucket[] = [];
-      parts.forEach((p, i) => {
-        const sub = resolveTie(p, matches, all, manual, unresolved);
-        if (i < parts.length - 1) sub[sub.length - 1].reason ??= 'Bảng phụ';
+      parts.forEach((p, k) => {
+        // Sau đối đầu/bảng phụ: nhóm con còn hòa xét lại đối đầu giữa chính họ;
+        // sau các tiêu chí khác: tiếp tục với tiêu chí kế tiếp.
+        const sub = resolve(p, ctx.criteria[i] === 'h2h' ? 0 : i + 1, ctx);
+        if (k < parts.length - 1) sub[sub.length - 1].reason ??= label;
         out.push(...sub);
       });
       return out;
     }
   }
-
-  // Hiệu số rồi tổng điểm ghi được (toàn bảng), cuối cùng BTC quyết định
-  const out: Bucket[] = [];
-  const byDiff = splitBy(ids, (id) => all.get(id)!.diff);
-  byDiff.forEach((d, i) => {
-    const byPf = splitBy(d, (id) => all.get(id)!.pointsFor);
-    byPf.forEach((p, j) => {
-      const tailReason = j < byPf.length - 1 ? 'Tổng điểm' : i < byDiff.length - 1 ? 'Hiệu số' : null;
-      const fullyManual = p.every((id) => manual.includes(id));
-      const ordered = [...p].sort((u, v) => idx(manual, u) - idx(manual, v));
-      if (p.length > 1 && !fullyManual) p.forEach((id) => unresolved.add(id));
-      ordered.forEach((id, k) => {
-        out.push({
-          ids: [id],
-          reason: k < ordered.length - 1 ? (fullyManual ? 'BTC quyết định' : null) : tailReason,
-        });
-      });
-    });
-  });
-  return out;
+  const fullyManual = ids.every((id) => ctx.manual.includes(id));
+  if (!fullyManual) ids.forEach((id) => ctx.unresolved.add(id));
+  const ordered = [...ids].sort((u, v) => idx(ctx.manual, u) - idx(ctx.manual, v));
+  return ordered.map((id, k) => ({
+    ids: [id],
+    reason: k < ordered.length - 1 && fullyManual ? 'BTC quyết định' : null,
+  }));
 }
 
 function idx(arr: string[], id: string): number {
@@ -144,24 +151,31 @@ function idx(arr: string[], id: string): number {
   return i < 0 ? Number.MAX_SAFE_INTEGER : i;
 }
 
-export function rankGroup(teamIds: string[], matches: Match[], manualOrder: string[] = []): RankedTeam[] {
+export function rankGroup(
+  teamIds: string[],
+  matches: Match[],
+  manualOrder: string[] = [],
+  tiebreakers: TiebreakCriterion[] = DEFAULT_TIEBREAKERS,
+  /** Số đội vào thẳng vòng sau (không phải đánh play-in) */
+  byes = 2,
+): RankedTeam[] {
   const stats = computeStats(teamIds, matches);
-  const unresolved = new Set<string>();
-  const byWins = splitBy(teamIds, (id) => stats.get(id)!.wins);
-  const buckets: Bucket[] = [];
-  byWins.forEach((group, i) => {
-    const sub = resolveTie(group, matches, stats, manualOrder, unresolved);
-    if (i < byWins.length - 1) sub[sub.length - 1].reason ??= 'Số trận thắng';
-    buckets.push(...sub);
-  });
+  const ctx: Ctx = {
+    matches,
+    all: stats,
+    manual: manualOrder,
+    unresolved: new Set<string>(),
+    criteria: tiebreakers.length ? tiebreakers : DEFAULT_TIEBREAKERS,
+  };
+  const buckets = resolve(teamIds, 0, ctx);
   return buckets.map((b, i) => {
     const id = b.ids[0];
     return {
       ...stats.get(id)!,
       rank: i + 1,
       tiebreak: b.reason,
-      unresolvedTie: unresolved.has(id),
-      qualification: i < 2 ? 'bye' : 'playin',
+      unresolvedTie: ctx.unresolved.has(id),
+      qualification: i < byes ? 'bye' : 'playin',
     };
   });
 }

@@ -263,8 +263,13 @@ function playGroups(s: TournamentState): TournamentState {
   return st;
 }
 
-describe('Knock-out', () => {
-  const s = playGroups(setup());
+/** Dữ liệu cũ (giải 12/12) không lưu sơ đồ ⇒ dùng sơ đồ cố định */
+function legacy(st: TournamentState): TournamentState {
+  return T.recompute({ ...st, bracket: undefined });
+}
+
+describe('Knock-out (sơ đồ 12/12)', () => {
+  const s = playGroups(legacy(setup()));
   const byCode = (st: TournamentState, c: string) => st.matches.find((x) => x.code === c)!;
   const r = T.rankings(s);
   const A = r.A.map((x) => x.teamId);
@@ -322,7 +327,7 @@ describe('Knock-out', () => {
     expect(s.matches.filter((x) => x.stage === 'final').length).toBe(1);
   });
   it('chưa xong vòng bảng thì knock-out là TBD', () => {
-    const st = setup();
+    const st = legacy(setup());
     expect(byCode(st, 'P1').teamA).toBeNull();
     expect(byCode(st, 'QF1').teamA).toBeNull();
   });
@@ -547,5 +552,159 @@ describe('Luồng đầy đủ', () => {
     expect(d.matches.filter((x) => x.status === 'completed').length).toBe(18);
     expect(d.matches.filter((x) => x.status === 'live').length).toBe(2);
     expect(d.matches.filter((x) => x.status === 'completed').every((x) => sc.isValidFinalScore(x.scoreA, x.scoreB, sc.GROUP_RULES))).toBe(true);
+  });
+});
+
+// ======================= CẤU HÌNH THỂ THỨC =======================
+import { generateBracket, sourceLabel, standardOrder } from './knockout';
+
+function teamsN(n: number, groups: string[], players = 2): Team[] {
+  const gs = T.distributeGroups(n, groups);
+  return Array.from({ length: n }, (_, i) => ({
+    id: `t${i + 1}`,
+    name: `Đội ${i + 1}`,
+    players: Array.from({ length: players }, (_, k) => `VĐV ${i}-${k}`),
+    group: gs[i],
+    org: '',
+  }));
+}
+
+function withFormat(patch: Partial<import('./types').FormatConfig>, n: number, players = 2): TournamentState {
+  let s = T.emptyState();
+  s = must(T.updateFormat(s, patch));
+  const teams = teamsN(n, T.groupsOf(s), players);
+  return must(T.generateFixtures({ ...s, teams, minigame: mg.registerAll(teams, []) }));
+}
+
+describe('Thể thức tùy chỉnh', () => {
+  it('thứ tự hạt giống chuẩn', () => {
+    expect(standardOrder(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6]);
+  });
+  it('mặc định sinh đúng các cặp của sơ đồ 12/12', () => {
+    const b = generateBracket({ groups: ['A', 'B'], qualifiersPerGroup: 6, seeding: 'interleave', thirdPlace: false });
+    const legacyB = [...BRACKET];
+    // so sánh theo cặp hạt giống (mã play-in có thể đánh số khác)
+    const seedPairs = (x: typeof b) =>
+      x.filter((y) => y.a.kind === 'seed' && y.b.kind === 'seed').map((y) => `${sourceLabel(y.a)}-${sourceLabel(y.b)}`).sort();
+    expect(seedPairs(b)).toEqual(seedPairs(legacyB));
+    expect(b.map((x) => x.stage)).toEqual(legacyB.map((x) => x.stage));
+    const qf = b.filter((x) => x.stage === 'qf').map((x) => sourceLabel(x.a));
+    expect(qf).toEqual(['A1', 'B2', 'B1', 'A2']);
+  });
+  it('4 bảng, top 2 vào tứ kết, có tranh hạng 3', () => {
+    const b = generateBracket({ groups: ['A', 'B', 'C', 'D'], qualifiersPerGroup: 2, seeding: 'interleave', thirdPlace: true });
+    expect(b.map((x) => x.code)).toEqual(['QF1', 'QF2', 'QF3', 'QF4', 'SF1', 'SF2', 'T3', 'F']);
+    for (const q of b.filter((x) => x.stage === 'qf')) {
+      expect(q.a.kind === 'seed' && q.b.kind === 'seed' && q.a.group !== q.b.group).toBe(true);
+    }
+    expect(b.find((x) => x.code === 'T3')).toMatchObject({ a: { kind: 'loser', code: 'SF1' }, b: { kind: 'loser', code: 'SF2' } });
+  });
+  it('3 bảng: vòng đầu không có cặp cùng bảng', () => {
+    for (const q of [2, 3, 4]) {
+      const b = generateBracket({ groups: ['A', 'B', 'C'], qualifiersPerGroup: q, seeding: 'interleave', thirdPlace: false });
+      const first = b.filter((x) => x.stage === b[0].stage && x.a.kind === 'seed' && x.b.kind === 'seed');
+      expect(first.length).toBeGreaterThan(0);
+      for (const x of first) expect(x.a.kind === 'seed' && x.b.kind === 'seed' && x.a.group !== x.b.group).toBe(true);
+    }
+  });
+  it('giải 16 đội, 4 bảng × 4, top 2, đánh trọn đến vô địch + hạng 3', () => {
+    let s = withFormat({ groupCount: 4, qualifiersPerGroup: 2, thirdPlace: true }, 16);
+    expect(s.matches.filter((x) => x.stage === 'group').length).toBe(24);
+    expect(s.matches.filter((x) => x.stage !== 'group').length).toBe(8);
+    s = playGroups(s);
+    const qf1 = s.matches.find((x) => x.code === 'QF1')!;
+    expect(qf1.teamA).not.toBeNull();
+    for (const c of ['QF1', 'QF2', 'QF3', 'QF4', 'SF1', 'SF2', 'T3', 'F']) s = must(T.setResult(s, c, 21, 10));
+    expect(T.champion(s)).not.toBeNull();
+    const t3 = s.matches.find((x) => x.code === 'T3')!;
+    expect(t3.teamA).not.toBeNull();
+    expect(t3.status).toBe('completed');
+    expect(T.currentPhase(s)).toBe('finished');
+  });
+  it('vòng tròn 1 bảng không knock-out: đội đầu bảng vô địch', () => {
+    let s = withFormat({ groupCount: 1, qualifiersPerGroup: 0 }, 5);
+    expect(s.bracket).toEqual([]);
+    expect(s.matches.length).toBe(10);
+    expect(T.hasKnockout(s)).toBe(false);
+    s = playGroups(s);
+    expect(T.champion(s)?.id).toBe('t1');
+    expect(T.runnerUp(s)?.id).toBe('t2');
+  });
+  it('1 bảng top 4: bán kết 1–4, 2–3', () => {
+    const s = playGroups(withFormat({ groupCount: 1, qualifiersPerGroup: 4 }, 6));
+    const sf = s.matches.filter((x) => x.stage === 'sf').map((x) => [x.teamA, x.teamB]);
+    expect(sf).toEqual([
+      ['t1', 't4'],
+      ['t2', 't3'],
+    ]);
+  });
+  it('vòng tròn 2 lượt và đánh đơn', () => {
+    const s = withFormat({ groupCount: 2, qualifiersPerGroup: 2, legs: 2, playersPerTeam: 1 }, 8, 1);
+    expect(s.matches.filter((x) => x.stage === 'group').length).toBe(24);
+    expect(s.minigame.length).toBe(8);
+    expect(T.validateTeams(s.teams, s.settings.format)).toEqual([]);
+  });
+  it('xếp hạt giống theo thành tích chung', () => {
+    const s = playGroups(withFormat({ groupCount: 2, qualifiersPerGroup: 2, seeding: 'performance' }, 8));
+    const sf = s.matches.filter((x) => x.stage === 'sf');
+    expect(sf.every((x) => x.teamA && x.teamB)).toBe(true);
+  });
+  it('luật điểm theo cấu hình được gắn vào trận', () => {
+    const bwf = { target: 21, cap: 30, winBy2: true };
+    const s = withFormat({ scoring: { group: bwf, knockout: bwf, final: bwf } }, 12);
+    const g = s.matches[0];
+    expect(g.rules).toEqual(bwf);
+    expect(must(T.setResult(s, g.id, 22, 20)).matches[0].winner).toBe('A');
+    expect(T.setResult(s, g.id, 21, 20).ok).toBe(false);
+    expect(must(T.setResult(s, g.id, 30, 29)).matches[0].winner).toBe('A');
+    expect(sc.isValidFinalScore(21, 19, bwf)).toBe(true);
+    expect(sc.isGameOver(20, 20, bwf)).toBe(false);
+  });
+  it('đổi luật điểm sau khi tạo lịch: chỉ áp cho trận chưa đánh', () => {
+    let s = setup();
+    const first = s.matches[0].id;
+    s = must(T.setResult(s, first, 15, 3));
+    s = must(T.updateFormat(s, { scoring: { ...s.settings.format.scoring, group: { target: 11, cap: 11, winBy2: false } } }));
+    expect(s.matches[0].rules?.target ?? 15).toBe(15);
+    expect(s.matches[1].rules?.target).toBe(11);
+    // không đổi cấu trúc được khi đã có kết quả
+    expect(T.updateFormat(s, { groupCount: 3 }).ok).toBe(false);
+  });
+  it('tiêu chí xếp hạng tùy chỉnh', () => {
+    // a thắng b, b thắng c, c thắng a (vòng tròn), điểm ghi khác nhau
+    const ms = [
+      m({ id: '1', teamA: 'a', teamB: 'b', scoreA: 15, scoreB: 13, status: 'completed', winner: 'A' }),
+      m({ id: '2', teamA: 'b', teamB: 'c', scoreA: 15, scoreB: 5, status: 'completed', winner: 'A' }),
+      m({ id: '3', teamA: 'c', teamB: 'a', scoreA: 15, scoreB: 14, status: 'completed', winner: 'A' }),
+    ];
+    expect(rankGroup(['a', 'b', 'c'], ms, [], ['wins', 'h2h', 'diff', 'pointsFor']).map((x) => x.teamId)).toEqual(['b', 'a', 'c']);
+    expect(rankGroup(['a', 'b', 'c'], ms, [], ['wins', 'pointsAgainst']).map((x) => x.teamId)).toEqual(['b', 'a', 'c']);
+    expect(rankGroup(['a', 'b', 'c'], ms, [], ['pointsFor']).map((x) => x.teamId)).toEqual(['a', 'b', 'c']);
+  });
+  it('dữ liệu cũ được bổ sung thể thức mặc định, giữ sơ đồ 12/12', () => {
+    const old = setup() as unknown as Record<string, unknown>;
+    const settings = { ...(old.settings as Record<string, unknown>) };
+    delete settings.format;
+    delete settings.subtitle;
+    delete settings.organizations;
+    const n = T.normalizeState({ ...(old as unknown as TournamentState), settings: settings as unknown as Settings, bracket: undefined });
+    expect(n.settings.format.groupCount).toBe(2);
+    expect(n.settings.format.scoring.knockout.target).toBe(21);
+    expect(n.settings.subtitle).toBe('Transcosmos × Kamioka');
+    expect(n.bracket).toBeUndefined();
+  });
+  it('thêm/xóa đội và chia bảng', () => {
+    let s = T.emptyState();
+    s = must(T.updateFormat(s, { groupCount: 3, qualifiersPerGroup: 2 }));
+    expect(new Set(s.teams.map((t) => t.group))).toEqual(new Set(['A', 'B', 'C']));
+    s = must(T.addTeam(s));
+    expect(s.teams.length).toBe(13);
+    s = must(T.removeTeam(s, 't1'));
+    expect(s.teams.length).toBe(12);
+    expect(s.minigame.some((e) => e.athleteKey.startsWith('t1:'))).toBe(false);
+  });
+  it('mã kết quả cho mã trận có dấu chấm', () => {
+    const code = T.resultCode({ code: 'R16.3', token: 'abc' }, 21, 18);
+    expect(T.parseResultCode(code)).toMatchObject({ code: 'R16.3', a: 21, b: 18 });
   });
 });

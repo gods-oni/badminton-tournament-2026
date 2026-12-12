@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { User } from 'firebase/auth';
 import type { TournamentState } from '../logic/types';
 import type { OpResult } from '../logic/tournament';
-import { emptyState, recompute } from '../logic/tournament';
+import { blankFromSettings, emptyState, normalizeState, recompute } from '../logic/tournament';
 import { demoState } from '../logic/demo';
 import { applyRemoteScore } from '../logic/sync';
 import * as cloud from '../cloud/firebase';
@@ -23,7 +23,7 @@ function loadLocal(): TournamentState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as TournamentState;
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.teams)) return parsed;
+      if (parsed && parsed.version === 1 && Array.isArray(parsed.teams)) return normalizeState(parsed);
     }
   } catch {
     /* dữ liệu hỏng → bắt đầu giải trống */
@@ -240,7 +240,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return;
       try {
-        const next = JSON.parse(e.newValue) as TournamentState;
+        const next = normalizeState(JSON.parse(e.newValue) as TournamentState);
         stateRef.current = next;
         setState(next);
       } catch {
@@ -291,8 +291,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       resetBlank: () => {
         if (roleRef.current === 'viewer') return;
-        commit(emptyState());
-        notify('ok', 'Đã tạo giải trống. Hãy nhập 12 đội và 24 VĐV.');
+        commit(blankFromSettings(stateRef.current.settings, stateRef.current.teams.length));
+        notify('ok', 'Đã tạo giải trống (giữ nguyên thể thức). Hãy nhập đội và VĐV.');
       },
     }),
     [state, loaded, role, user, sync, syncError, run, notify, toasts, commit],

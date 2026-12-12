@@ -10,6 +10,8 @@ import { MatchesScreen } from './screens/Matches';
 import { MinigameScreen } from './screens/Minigame';
 import { ScheduleScreen } from './screens/Schedule';
 import { SettingsScreen } from './screens/Settings';
+import { FormatScreen } from './screens/Format';
+import { hasKnockout } from './logic/tournament';
 import { PublicDisplay } from './screens/PublicDisplay';
 import { RefereeScreen, RefereeSelect } from './screens/Referee';
 import { ImportResultScreen } from './screens/ImportResult';
@@ -17,6 +19,7 @@ import { LoginGate, SyncBadge } from './components/Account';
 
 const NAV = [
   { key: '', label: 'Tổng quan' },
+  { key: 'the-thuc', label: 'Thể thức' },
   { key: 'doi', label: 'Đội & VĐV' },
   { key: 'vong-bang', label: 'Vòng bảng' },
   { key: 'knockout', label: 'Knock-out' },
@@ -47,7 +50,10 @@ function Toasts() {
 
 function Shell() {
   const route = useRoute();
-  const { role, loaded } = useStore();
+  const { role, loaded, state } = useStore();
+  const nav = NAV.filter(
+    (n) => (n.key !== 'mini-game' || state.settings.format.minigameEnabled) && (n.key !== 'knockout' || hasKnockout(state)),
+  );
   const [section, id] = route.path;
 
   if (section === 'trong-tai' && id) return <RefereeScreen matchId={id} query={route.query} />;
@@ -59,6 +65,9 @@ function Shell() {
   if (role === 'viewer') screen = <LoginGate />;
   else if (!loaded) screen = <div className="py-20 text-center text-slate-500">Đang tải dữ liệu…</div>;
   else switch (section ?? '') {
+    case 'the-thuc':
+      screen = <FormatScreen />;
+      break;
     case 'doi':
       screen = <TeamsScreen />;
       break;
@@ -95,7 +104,7 @@ function Shell() {
       <TournamentHeader />
       <nav className="sticky top-0 z-40 border-b border-navy-800 bg-navy-950">
         <div className="mx-auto flex max-w-[1400px] overflow-x-auto px-2">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <a
               key={n.key}
               href={`#/${n.key}`}

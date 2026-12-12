@@ -75,7 +75,7 @@ export function MatchCard({
   const { state } = useStore();
   const teams = useTeams();
   const ranks = useRankings();
-  const slots = slotLabels(match.code);
+  const slots = slotLabels(match.code, state);
   const showScore = match.status === 'live' || match.status === 'completed' || match.scoreA + match.scoreB > 0;
   const done = match.status === 'completed';
   const time = timeOf(match, state);

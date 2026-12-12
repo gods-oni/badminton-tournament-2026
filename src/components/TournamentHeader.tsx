@@ -22,10 +22,19 @@ export function TournamentHeader({ big }: { big?: boolean }) {
             </div>
             <div className={cx('mt-1 flex flex-wrap items-center gap-x-3 font-semibold uppercase tracking-[0.18em] text-electric-300', big ? 'text-base' : 'text-[11px]')}>
               <span>{state.settings.dateLabel}</span>
-              <span className="text-slate-500">|</span>
-              <span className="text-white">
-                Transcosmos <span className="text-lime-400">×</span> Kamioka
-              </span>
+              {state.settings.subtitle && (
+                <>
+                  <span className="text-slate-500">|</span>
+                  <span className="text-white">
+                    {state.settings.subtitle.split('×').map((part, i) => (
+                      <span key={i}>
+                        {i > 0 && <span className="text-lime-400">×</span>}
+                        {part}
+                      </span>
+                    ))}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

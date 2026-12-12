@@ -1,5 +1,5 @@
-import { BRACKET, type Source } from './knockout';
-import type { BreakBlock, CourtWindow, Match, Settings } from './types';
+import { LEGACY_BRACKET } from './knockout';
+import type { BracketSlot, BreakBlock, CourtWindow, Match, Settings, Source } from './types';
 
 export interface ScheduleIssue {
   kind: 'court' | 'team' | 'rest' | 'availability' | 'overtime' | 'dependency' | 'unscheduled' | 'break';
@@ -72,13 +72,14 @@ function overlaps(a0: number, a1: number, b0: number, b1: number): boolean {
 }
 
 /** Các trận mà trận này phụ thuộc (để biết đội tham gia) */
-export function dependencies(m: Match, all: Match[]): Match[] {
+export function dependencies(m: Match, all: Match[], bracket: BracketSlot[] = LEGACY_BRACKET): Match[] {
   if (m.stage === 'group') return [];
-  const slot = BRACKET.find((b) => b.code === m.code);
+  const slot = bracket.find((b) => b.code === m.code);
   if (!slot) return [];
   const deps: Match[] = [];
   const add = (s: Source) => {
     if (s.kind === 'seed') deps.push(...all.filter((x) => x.stage === 'group' && x.group === s.group));
+    else if (s.kind === 'overall') deps.push(...all.filter((x) => x.stage === 'group'));
     else {
       const d = all.find((x) => x.code === s.code);
       if (d) deps.push(d);
@@ -100,7 +101,7 @@ function breakBookings(breaks: BreakBlock[]): Booking[] {
  * Trận đã kết thúc/đang đánh được giữ nguyên. Nếu vượt giờ thuê, vẫn xếp tiếp
  * (dùng số sân của khung cuối) và báo cảnh báo quá giờ.
  */
-export function autoSchedule(matches: Match[], s: Settings): Match[] {
+export function autoSchedule(matches: Match[], s: Settings, bracket?: BracketSlot[]): Match[] {
   const fixed = (m: Match) =>
     (m.status === 'completed' || m.status === 'live') && m.start !== null && m.court !== null;
   const out = matches.map((m) => (fixed(m) ? { ...m } : { ...m, start: null, court: null }));
@@ -142,7 +143,7 @@ export function autoSchedule(matches: Match[], s: Settings): Match[] {
               return false;
           }
         }
-        for (const d of dependencies(m, out)) {
+        for (const d of dependencies(m, out, bracket)) {
           if (d.status === 'cancelled') continue;
           if (d.start === null) return false;
           if (t < endOf(d) + s.minRestMinutes) return false;
@@ -180,7 +181,7 @@ export function capacitySummary(matches: Match[], s: Settings): CapacitySummary 
 }
 
 /** Kiểm tra toàn bộ lịch: trùng sân, trùng đội, nghỉ, khung sân, quá giờ, thứ tự knock-out */
-export function validateSchedule(matches: Match[], s: Settings): ScheduleIssue[] {
+export function validateSchedule(matches: Match[], s: Settings, bracket?: BracketSlot[]): ScheduleIssue[] {
   const issues: ScheduleIssue[] = [];
   const active = matches.filter((m) => m.status !== 'cancelled');
   const placed = active.filter((m) => m.start !== null && m.court !== null);
@@ -259,7 +260,7 @@ export function validateSchedule(matches: Match[], s: Settings): ScheduleIssue[]
         }
       }
     }
-    for (const d of dependencies(a, active)) {
+    for (const d of dependencies(a, active, bracket)) {
       if (d.start === null) continue;
       if (a.start! < d.start + matchMinutes(d, s)) {
         issues.push({
