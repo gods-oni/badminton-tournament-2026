@@ -326,15 +326,20 @@ describe('Knock-out', () => {
     expect(byCode(st, 'P1').teamA).toBeNull();
     expect(byCode(st, 'QF1').teamA).toBeNull();
   });
-  it('sửa kết quả play-in làm thay đổi tứ kết và đặt lại trận phía sau', () => {
+  it('trận đã có điểm không bị xóa khi mở lại trận trước đó', () => {
     let st = s;
     for (const c of ['P1', 'P2', 'P3', 'P4']) st = must(T.setResult(st, c, 21, 15));
     st = must(T.setResult(st, 'QF2', 21, 15));
-    st = must(T.reopenMatch(st, 'P1'));
-    st = must(T.setResult(st, 'P1', 10, 21));
-    expect(byCode(st, 'QF2').teamB).toBe(B[5]);
-    expect(byCode(st, 'QF2').status).toBe('scheduled');
-    expect(byCode(st, 'QF2').scoreA).toBe(0);
+    // mở lại một trận vòng bảng: bảng tạm chưa xong
+    const g = st.matches.find((x) => x.stage === 'group')!;
+    st = must(T.reopenMatch(st, g.id));
+    expect(byCode(st, 'P1')).toMatchObject({ status: 'completed', scoreA: 21, scoreB: 15 });
+    expect(byCode(st, 'QF2')).toMatchObject({ status: 'completed', scoreA: 21 });
+    // sửa play-in chưa ảnh hưởng tứ kết đã đánh; tứ kết chưa đánh được điền lại
+    st = must(T.reopenMatch(st, 'P2'));
+    st = must(T.setResult(st, 'P2', 10, 21));
+    expect(byCode(st, 'QF2').scoreA).toBe(21);
+    expect(byCode(st, 'QF3').teamB).toBe(B[4]);
   });
 });
 

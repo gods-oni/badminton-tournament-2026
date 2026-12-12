@@ -68,7 +68,7 @@ function hasProgress(m: Match): boolean {
 
 /**
  * Cập nhật đội tham gia của các trận knock-out dựa trên xếp hạng bảng và kết quả.
- * Nếu đội tham gia của một trận thay đổi (do sửa kết quả trước đó), trận đó được đặt lại.
+ * Trận đã có điểm được giữ nguyên đội và tỉ số, không bị đặt lại tự động.
  * Lặp theo thứ tự sơ đồ nên thay đổi lan truyền xuống các vòng sau.
  */
 export function progressBracket(matches: Match[], seeds: SeedInput): Match[] {
@@ -80,16 +80,11 @@ export function progressBracket(matches: Match[], seeds: SeedInput): Match[] {
     const a = resolveSource(slot.a, byCode, seeds);
     const b = resolveSource(slot.b, byCode, seeds);
     if (a !== m.teamA || b !== m.teamB) {
-      const reset = hasProgress(m);
+      // Không bao giờ tự xóa trận đã có điểm (vd khi BTC mở lại một trận vòng bảng,
+      // bảng tạm thời "chưa xong" nhưng play-in đã đánh). Chỉ điền đội cho trận chưa đánh.
+      if (hasProgress(m)) continue;
       m.teamA = a;
       m.teamB = b;
-      if (reset) {
-        m.scoreA = 0;
-        m.scoreB = 0;
-        m.history = [];
-        m.winner = null;
-        m.status = 'scheduled';
-      }
     }
   }
   return out;
