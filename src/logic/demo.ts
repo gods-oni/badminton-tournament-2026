@@ -27,13 +27,7 @@ function seeded(seed: number) {
 }
 
 function groupScore(rng: () => number): [number, number] {
-  const r = rng();
-  if (r < 0.15) return [19, 18];
-  if (r < 0.3) {
-    const w = 16 + Math.floor(rng() * 3);
-    return [w, w - 2];
-  }
-  return [15, 5 + Math.floor(rng() * 9)];
+  return [15, 5 + Math.floor(rng() * 10)];
 }
 
 /** Dữ liệu mẫu: đội có tên, 18/30 trận vòng bảng đã đánh, 2 trận đang diễn ra */

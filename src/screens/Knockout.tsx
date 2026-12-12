@@ -17,7 +17,7 @@ export function KnockoutScreen() {
     <div className="space-y-6">
       <PageTitle
         title="Vòng knock-out"
-        sub="Cả 12 đội đi tiếp. Hạng 1–2 mỗi bảng vào thẳng tứ kết; hạng 3–6 đá play-in. Đánh 21 điểm, tối đa 25. Không có trận tranh hạng 3."
+        sub="Cả 12 đội đi tiếp. Hạng 1–2 mỗi bảng vào thẳng tứ kết; hạng 3–6 đá play-in. Chạm 21 điểm là thắng. Không có trận tranh hạng 3."
       />
       {champ && <ChampionBanner team={champ} runnerUp={runner} />}
       {(!gf.A || !gf.B) && (

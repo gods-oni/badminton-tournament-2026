@@ -1,37 +1,26 @@
 import type { Match, MatchStatus, ScoreRules, Side, Stage } from './types';
 
-export const GROUP_RULES: ScoreRules = { target: 15, cap: 19 };
-export const KNOCKOUT_RULES: ScoreRules = { target: 21, cap: 25 };
+// Luật giải (chốt ngày 12/12): đội nào chạm điểm mục tiêu trước là thắng, không cần cách 2 điểm.
+export const GROUP_RULES: ScoreRules = { target: 15, cap: 15 };
+export const KNOCKOUT_RULES: ScoreRules = { target: 21, cap: 21 };
 
 export function rulesFor(stage: Stage): ScoreRules {
   return stage === 'group' ? GROUP_RULES : KNOCKOUT_RULES;
 }
 
-/**
- * Tỉ số kết thúc hợp lệ theo luật rally point:
- * - Đạt `target` khi đối thủ <= target-2, hoặc
- * - Vượt target thì phải hơn đúng 2 điểm (game dừng ngay khi cách 2), hoặc
- * - Đến `cap` (điểm vàng) khi hòa cap-1: cap–(cap-1).
- */
+/** Tỉ số kết thúc hợp lệ: đội thắng chạm đúng `target`, đội thua dưới `target` (vd 15–14, 21–20). */
 export function isValidFinalScore(a: number, b: number, rules: ScoreRules): boolean {
   if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return false;
   const w = Math.max(a, b);
   const l = Math.min(a, b);
-  if (w === rules.target && l <= rules.target - 2) return true;
-  if (w > rules.target && w <= rules.cap && l === w - 2) return true;
-  if (w === rules.cap && l === rules.cap - 1) return true;
-  return false;
+  return w === rules.target && l < rules.target;
 }
 
 /** Tỉ số có thể xuất hiện trong lúc đang đánh (chưa kết thúc) */
 export function isReachableInProgress(a: number, b: number, rules: ScoreRules): boolean {
   if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return false;
   if (isValidFinalScore(a, b, rules)) return false;
-  const w = Math.max(a, b);
-  const l = Math.min(a, b);
-  if (w < rules.target) return true;
-  // đã qua target: chỉ có thể đang dẫn 1 hoặc hòa, và chưa vượt cap
-  return w < rules.cap && w - l <= 1;
+  return Math.max(a, b) < rules.target;
 }
 
 export function isGameOver(a: number, b: number, rules: ScoreRules): boolean {
@@ -122,7 +111,7 @@ export function setResult(match: Match, a: number, b: number): ScoreResult {
   if (!w) {
     return {
       ok: false,
-      error: `Tỉ số ${a}–${b} không hợp lệ (chạm ${rules.target}, cách 2 điểm, tối đa ${rules.cap}).`,
+      error: `Tỉ số ${a}–${b} không hợp lệ (đội thắng phải chạm đúng ${rules.target} điểm).`,
     };
   }
   return {

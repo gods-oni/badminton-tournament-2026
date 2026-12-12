@@ -109,7 +109,7 @@ function EditModal({ match, onClose }: { match: Match | null; onClose: () => voi
         </section>
         <section>
           <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-            Kết quả (chạm {rules.target}, cách 2 điểm, tối đa {rules.cap})
+            Kết quả (chạm {rules.target} điểm là thắng)
           </h4>
           {!match.teamA || !match.teamB ? (
             <Notice tone="warn">Trận chưa đủ hai đội.</Notice>

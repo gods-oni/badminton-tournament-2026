@@ -163,7 +163,7 @@ function ScoreBoard({
     if (!e) (navigator as Navigator & { vibrate?: (n: number) => void }).vibrate?.(15);
   };
   const w = sc.winnerOf(match.scoreA, match.scoreB, rules);
-  const golden = !over && match.scoreA === rules.cap - 1 && match.scoreB === rules.cap - 1;
+  const golden = !over && match.scoreA === rules.target - 1 && match.scoreB === rules.target - 1;
   const gamePoint =
     !over &&
     !golden &&
@@ -190,7 +190,7 @@ function ScoreBoard({
             </span>
           </div>
           <div className="tabular text-[11px] uppercase tracking-wider text-slate-400">
-            {match.court ? `Sân ${match.court}` : 'Chưa xếp sân'} · {view.time ?? '--:--'} · {rules.target} điểm, tối đa {rules.cap}
+            {match.court ? `Sân ${match.court}` : 'Chưa xếp sân'} · {view.time ?? '--:--'} · chạm {rules.target} là thắng
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -201,7 +201,7 @@ function ScoreBoard({
 
       {(golden || gamePoint) && !completed && (
         <div className={cx('py-1 text-center text-xs font-bold uppercase tracking-[0.25em]', golden ? 'bg-gold-400 text-navy-950' : 'bg-white/10 text-gold-300')}>
-          {golden ? `Điểm vàng – điểm tiếp theo thắng (${rules.cap})` : 'Điểm quyết định'}
+          {golden ? `Điểm vàng – điểm tiếp theo thắng (${rules.target})` : 'Điểm quyết định'}
         </div>
       )}
       {completed && (

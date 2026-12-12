@@ -43,54 +43,52 @@ function play(match: Match, seq: string): Match {
 const rep = (s: string, n: number) => s.repeat(n);
 
 // ======================= SCORING =======================
-describe('Tính điểm – vòng bảng (15, tối đa 19)', () => {
+describe('Tính điểm – vòng bảng (chạm 15 là thắng)', () => {
   it('thắng hợp lệ 15–10', () => {
     expect(sc.isValidFinalScore(15, 10, sc.GROUP_RULES)).toBe(true);
     const x = play(m(), rep('AB', 10) + rep('A', 5));
     expect([x.scoreA, x.scoreB]).toEqual([15, 10]);
     expect(sc.finalizeMatch(x)).toMatchObject({ ok: true, match: { winner: 'A', status: 'completed' } });
   });
-  it('15–14 không hợp lệ (phải cách 2)', () => {
-    expect(sc.isValidFinalScore(15, 14, sc.GROUP_RULES)).toBe(false);
+  it('15–14 hợp lệ (không cần cách 2 điểm)', () => {
+    expect(sc.isValidFinalScore(15, 14, sc.GROUP_RULES)).toBe(true);
     const x = play(m(), rep('AB', 14) + 'A');
-    expect(sc.isGameOver(x.scoreA, x.scoreB, sc.GROUP_RULES)).toBe(false);
-    expect(sc.finalizeMatch(x).ok).toBe(false);
-    expect(sc.setResult(m(), 15, 14).ok).toBe(false);
+    expect(sc.isGameOver(x.scoreA, x.scoreB, sc.GROUP_RULES)).toBe(true);
+    expect(sc.finalizeMatch(x)).toMatchObject({ ok: true, match: { winner: 'A' } });
+    expect(sc.setResult(m(), 14, 15)).toMatchObject({ ok: true, match: { winner: 'B' } });
   });
-  it('trần 19: không vượt quá 19', () => {
-    expect(sc.isValidFinalScore(20, 18, sc.GROUP_RULES)).toBe(false);
-    expect(sc.isValidFinalScore(19, 17, sc.GROUP_RULES)).toBe(true);
-    expect(sc.setResult(m(), 20, 18).ok).toBe(false);
+  it('không vượt quá 15, chưa chạm 15 thì chưa kết thúc', () => {
+    expect(sc.isValidFinalScore(16, 14, sc.GROUP_RULES)).toBe(false);
+    expect(sc.isValidFinalScore(14, 10, sc.GROUP_RULES)).toBe(false);
+    expect(sc.isValidFinalScore(15, 15, sc.GROUP_RULES)).toBe(false);
+    expect(sc.setResult(m(), 17, 15).ok).toBe(false);
   });
-  it('18–18: điểm tiếp theo thắng ở 19', () => {
-    const x = play(m(), rep('AB', 18));
-    expect([x.scoreA, x.scoreB]).toEqual([18, 18]);
+  it('14–14: điểm tiếp theo thắng, sau đó không ghi thêm', () => {
+    const x = play(m(), rep('AB', 14));
     const y = play(x, 'B');
-    expect([y.scoreA, y.scoreB]).toEqual([18, 19]);
-    expect(sc.winnerOf(18, 19, sc.GROUP_RULES)).toBe('B');
+    expect([y.scoreA, y.scoreB]).toEqual([14, 15]);
+    expect(sc.winnerOf(14, 15, sc.GROUP_RULES)).toBe('B');
     expect(sc.addPoint(y, 'A').ok).toBe(false);
   });
 });
 
-describe('Tính điểm – knock-out (21, tối đa 25)', () => {
+describe('Tính điểm – knock-out (chạm 21 là thắng)', () => {
   const ko = m({ stage: 'qf' });
   it('thắng hợp lệ 21–18', () => {
-    expect(sc.isValidFinalScore(21, 18, sc.KNOCKOUT_RULES)).toBe(true);
     expect(sc.setResult(ko, 21, 18)).toMatchObject({ ok: true, match: { winner: 'A' } });
   });
-  it('21–20 không hợp lệ', () => {
-    expect(sc.isValidFinalScore(21, 20, sc.KNOCKOUT_RULES)).toBe(false);
+  it('21–20 hợp lệ', () => {
+    expect(sc.isValidFinalScore(21, 20, sc.KNOCKOUT_RULES)).toBe(true);
     const x = play(ko, rep('AB', 20) + 'A');
-    expect(sc.finalizeMatch(x).ok).toBe(false);
+    expect(sc.finalizeMatch(x).ok).toBe(true);
   });
-  it('trần 25', () => {
-    expect(sc.isValidFinalScore(26, 24, sc.KNOCKOUT_RULES)).toBe(false);
-    expect(sc.isValidFinalScore(25, 23, sc.KNOCKOUT_RULES)).toBe(true);
+  it('không vượt quá 21', () => {
+    expect(sc.isValidFinalScore(23, 21, sc.KNOCKOUT_RULES)).toBe(false);
+    expect(sc.isValidFinalScore(25, 24, sc.KNOCKOUT_RULES)).toBe(false);
   });
-  it('24–24: điểm tiếp theo thắng ở 25', () => {
-    const x = play(ko, rep('AB', 24) + 'A');
-    expect([x.scoreA, x.scoreB]).toEqual([25, 24]);
-    expect(sc.isGameOver(25, 24, sc.KNOCKOUT_RULES)).toBe(true);
+  it('20–20: điểm tiếp theo thắng ở 21', () => {
+    const x = play(ko, rep('AB', 20) + 'A');
+    expect([x.scoreA, x.scoreB]).toEqual([21, 20]);
     expect(sc.addPoint(x, 'B').ok).toBe(false);
   });
 });
@@ -292,7 +290,7 @@ describe('Knock-out', () => {
     expect([byCode(st, 'QF4').teamA, byCode(st, 'QF4').teamB]).toEqual([A[1], B[2]]);
     st = must(T.setResult(st, 'QF1', 21, 10));
     st = must(T.setResult(st, 'QF2', 18, 21));
-    st = must(T.setResult(st, 'QF3', 25, 23));
+    st = must(T.setResult(st, 'QF3', 21, 19));
     st = must(T.setResult(st, 'QF4', 21, 19));
     expect([byCode(st, 'SF1').teamA, byCode(st, 'SF1').teamB]).toEqual([A[0], A[2]]);
     expect([byCode(st, 'SF2').teamA, byCode(st, 'SF2').teamB]).toEqual([B[0], A[1]]);
@@ -300,7 +298,7 @@ describe('Knock-out', () => {
     st = must(T.setResult(st, 'SF2', 14, 21));
     expect([byCode(st, 'F').teamA, byCode(st, 'F').teamB]).toEqual([A[0], A[1]]);
     expect(T.champion(st)).toBeNull();
-    st = must(T.setResult(st, 'F', 25, 24));
+    st = must(T.setResult(st, 'F', 21, 20));
     expect(championId(st.matches)).toBe(A[0]);
     expect(T.currentPhase(st)).toBe('finished');
   });
